@@ -1,4 +1,4 @@
-"""``uuid`` - generate a random UUID4 and copy it to the clipboard."""
+"""``uuid-gen`` - generate a random UUID4 and copy it to the clipboard."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ log = get_logger(__name__)
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="uuid",
+        prog="uuid-gen",
         description="Generate a random UUID4 and copy it to the clipboard.",
     )
     parser.add_argument(

@@ -1,4 +1,4 @@
-"""``url-decode-params`` - decode URL-encoded query parameters with JSON detection."""
+"""``url-params-decode`` - decode URL-encoded query parameters with JSON detection."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def decode(query_string: str) -> dict[str, list[str]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="url-decode-params",
+        prog="url-params-decode",
         description=(
             "Decode URL-encoded query parameters. Accepts a full URL or a query string. "
             "Wrap the input in quotes to avoid shell parsing of '&'."

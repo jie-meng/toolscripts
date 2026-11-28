@@ -1,4 +1,4 @@
-"""``decode-and-format-json`` - decode a base64 string and pretty-print the JSON inside."""
+"""``decode-format-json`` - decode a base64 string and pretty-print the JSON inside."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def decode_base64_to_json(b64: str) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="decode-and-format-json",
+        prog="decode-format-json",
         description="Decode a base64 string and pretty-print the JSON it contains.",
     )
     parser.add_argument("payload", help="base64-encoded JSON string")

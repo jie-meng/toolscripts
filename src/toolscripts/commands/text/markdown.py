@@ -1,4 +1,4 @@
-"""``markdown`` - generate small markdown snippets (tables / task lists / mermaid)."""
+"""``markdown-snippet`` - generate small markdown snippets (tables / task lists / mermaid)."""
 
 from __future__ import annotations
 
@@ -109,7 +109,7 @@ def _mermaid_flow() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="markdown",
+        prog="markdown-snippet",
         description="Generate small markdown snippets and copy them to the clipboard.",
     )
     add_logging_flags(parser)

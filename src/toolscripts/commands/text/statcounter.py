@@ -1,4 +1,4 @@
-"""``statcounter`` - draw a pie chart of OS-version coverage from a Statcounter CSV."""
+"""``statcounter-os-coverage`` - draw a pie chart of OS-version coverage from a Statcounter CSV."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def _read_data(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="statcounter",
+        prog="statcounter-os-coverage",
         description="Draw a pie chart of OS-version coverage from a Statcounter CSV.",
     )
     parser.add_argument("csv", help="path to the Statcounter CSV file")

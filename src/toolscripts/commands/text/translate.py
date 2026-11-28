@@ -1,4 +1,4 @@
-"""``trans`` - basic English/Chinese translator with clipboard copy."""
+"""``translate`` - basic English/Chinese translator with clipboard copy."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ log = get_logger(__name__)
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="trans",
+        prog="translate",
         description="Translate text between English and Chinese using the `translate` library.",
     )
     parser.add_argument("lang", nargs="?", choices=("en", "zh"), help="target language (en or zh)")

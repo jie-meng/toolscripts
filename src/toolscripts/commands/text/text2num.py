@@ -1,4 +1,4 @@
-"""``text2num`` - convert numeric-looking text in an Excel workbook to real numbers."""
+"""``xlsx-text2num`` - convert numeric-looking text in an Excel workbook to real numbers."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def _process_workbook(source: Path, dest: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="text2num",
+        prog="xlsx-text2num",
         description="Convert numeric-looking text in an .xlsx workbook to real numbers.",
     )
     parser.add_argument("source", help="source .xlsx file")
