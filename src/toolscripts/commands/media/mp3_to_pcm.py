@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import argparse
-import sys
-from pathlib import Path
 
+from toolscripts.core.ffmpeg import require_ffmpeg, require_input_file
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
-from toolscripts.core.shell import CommandNotFoundError, require, run
+from toolscripts.core.shell import run
 
 log = get_logger(__name__)
 
@@ -24,16 +23,8 @@ def main() -> None:
     args = parser.parse_args()
     configure_from_args(args)
 
-    try:
-        require("ffmpeg")
-    except CommandNotFoundError as exc:
-        log.error("%s", exc)
-        sys.exit(1)
-
-    input_path = Path(args.input).expanduser()
-    if not input_path.is_file():
-        log.error("file not found: %s", input_path)
-        sys.exit(1)
+    require_ffmpeg()
+    input_path = require_input_file(args.input)
     output = input_path.with_suffix(".pcm")
     cmd = [
         "ffmpeg",

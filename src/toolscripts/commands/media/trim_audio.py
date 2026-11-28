@@ -4,44 +4,18 @@ from __future__ import annotations
 
 import argparse
 import re
-import subprocess
 import sys
 from pathlib import Path
 
+from toolscripts.core.ffmpeg import probe_duration, require_ffmpeg, require_input_file
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.prompts import ask
-from toolscripts.core.shell import require
+from toolscripts.core.shell import capture, run
 
 log = get_logger(__name__)
 
 _SILENCE_START_RE = re.compile(r"silence_start:\s*(-?[0-9]+(?:\.[0-9]+)?)")
 _SILENCE_END_RE = re.compile(r"silence_end:\s*(-?[0-9]+(?:\.[0-9]+)?)")
-
-
-def _get_duration(path: Path) -> float:
-    """Return duration in seconds via ffprobe."""
-    result = subprocess.run(
-        [
-            "ffprobe",
-            "-v",
-            "error",
-            "-show_entries",
-            "format=duration",
-            "-of",
-            "default=noprint_wrappers=1:nokey=1",
-            str(path),
-        ],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        log.error("failed to probe audio file: %s", result.stderr.strip())
-        sys.exit(1)
-    try:
-        return float(result.stdout.strip())
-    except ValueError:
-        log.error("could not parse duration from ffprobe output")
-        sys.exit(1)
 
 
 def _detect_silence_bounds(
@@ -68,14 +42,11 @@ def _detect_silence_bounds(
         "null",
         "-",
     ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode != 0:
-        log.error("silencedetect failed:\n%s", result.stderr[-500:])
-        sys.exit(1)
+    output = capture(cmd, merge_stderr=True)
 
     starts: list[float] = []
     ends: list[float] = []
-    for line in result.stderr.splitlines():
+    for line in output.splitlines():
         if (m := _SILENCE_START_RE.search(line)) is not None:
             starts.append(float(m.group(1)))
         elif (m := _SILENCE_END_RE.search(line)) is not None:
@@ -193,15 +164,14 @@ def main() -> None:
     args = parser.parse_args()
     configure_from_args(args)
 
-    require("ffmpeg")
-    require("ffprobe")
+    require_ffmpeg(ffprobe=True)
+    input_path = require_input_file(args.input)
 
-    input_path = Path(args.input)
-    if not input_path.is_file():
-        log.error("file not found: %s", input_path)
+    try:
+        duration = probe_duration(input_path)
+    except ValueError as exc:
+        log.error("%s", exc)
         sys.exit(1)
-
-    duration = _get_duration(input_path)
     log.info("source: %s (%s s)", input_path.name, _format_time(duration))
 
     if args.smart:
@@ -278,7 +248,7 @@ def main() -> None:
         )
         fade_out = 0.0
 
-    cmd = ["ffmpeg", "-y", "-i", str(input_path)]
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(input_path)]
     cmd += ["-ss", str(start), "-to", str(end)]
     if fade_out > 0:
         # Pick a perceptually natural curve based on fade duration.
@@ -315,10 +285,7 @@ def main() -> None:
         _format_time(end),
     )
 
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode != 0:
-        log.error("ffmpeg failed:\n%s", result.stderr[-500:])
-        sys.exit(1)
+    run(cmd)
 
     if output_path.is_file():
         size_kb = output_path.stat().st_size / 1024

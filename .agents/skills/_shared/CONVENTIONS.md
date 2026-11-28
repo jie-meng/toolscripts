@@ -182,7 +182,10 @@ agent discovers it on the reflex pass.
 | Clipboard | `copy_to_clipboard(text)` | `toolscripts.core.clipboard` |
 | Install/replace/remove a file in a user-owned location without clobbering edits (identical → no-op, different → `.bak-<ts>` backup) | `write_with_backup(path, data)`, `remove_if_matches(path, data)`, `move_to_backup(path)` | `toolscripts.core.files` |
 | Platform gate | `require_platform("macos")` (also `"linux"`, `"windows"`) | `toolscripts.core.platform` |
-| Prompts | `yes_no(...)`, `choice(...)`, `ask(...)` | `toolscripts.core.prompts` |
+| Prompts (`choice(..., raise_on_interrupt=True)` makes Ctrl-C abort even when a default exists) | `yes_no(...)`, `choice(...)`, `ask(...)` | `toolscripts.core.prompts` |
+| Require ffmpeg/ffprobe; existing input file or exit 1 | `require_ffmpeg(ffprobe=False)`, `require_input_file(raw, suffix=None)` → `Path` | `toolscripts.core.ffmpeg` |
+| ffprobe a media file | `probe_duration(p)` → `float`, `probe_video(p)` → `(w, h, secs)`, `probe_audio_codec(p)` → `str \| None` | `toolscripts.core.ffmpeg` |
+| libx264 quality presets (1=low, 2=medium, 3=high) | `QUALITY_CHOICES`, `prompt_quality()`, `encode_h264(src, dst, quality=..., video_filter=None, audio_copy=False)` → `bool` | `toolscripts.core.ffmpeg` |
 | ANSI colors | `colors.RED`, `colors.colored(...)`, `colors_enabled(...)` | `toolscripts.core.colors` |
 | Pick one item from a list (curses) | `select_one(title, items, *, default_index=None)` → `int \| None` | `toolscripts.core.ui_curses` |
 | Pick zero or more items from a list (curses) | `select_many(title, items, *, preselected=None, disabled=None)` → `list[int] \| None` | `toolscripts.core.ui_curses` |
