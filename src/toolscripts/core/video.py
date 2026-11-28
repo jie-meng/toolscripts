@@ -71,8 +71,13 @@ def parse_compress_answer(answer: str) -> int | None:
 
 def offer_compression(path: Path) -> Path | None:
     """Ask whether to compress ``path`` (default yes, quality 1) and do it."""
-    answer = ask("Compress video? Y/n, or quality 1-3 (1 smallest, 3 best)", default="y")
-    quality = parse_compress_answer(answer or "")
+    answer = ask(
+        "Compress video? Y/n, or quality 1-3 (1 smallest, 3 best)", default="y", on_cancel=None
+    )
+    if answer is None:
+        log.info("skipping compression")
+        return None
+    quality = parse_compress_answer(answer)
     if quality is None:
         log.info("skipping compression")
         return None

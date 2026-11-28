@@ -10,11 +10,15 @@ from collections.abc import Sequence
 
 from toolscripts.core import colors
 
+_DEFAULT = object()
 
-def ask(question: str, *, default: str | None = None) -> str | None:
+
+def ask(question: str, *, default: str | None = None, on_cancel: object = _DEFAULT) -> str | None:
     """Prompt the user for free-form text.
 
-    Returns ``default`` (or None) on empty input or Ctrl-C / Ctrl-D.
+    Returns ``default`` (or None) on empty input. On Ctrl-C / Ctrl-D it also
+    returns ``default`` unless ``on_cancel`` is given — pass
+    ``on_cancel=None`` when "cancel" must not mean "accept the default".
     """
     suffix = f" [{default}]" if default is not None else ""
     prompt = colors.colored(f"{question}{suffix}: ", colors.CYAN)
@@ -22,7 +26,7 @@ def ask(question: str, *, default: str | None = None) -> str | None:
         value = input(prompt).strip()
     except (EOFError, KeyboardInterrupt):
         print()
-        return default
+        return default if on_cancel is _DEFAULT else on_cancel  # type: ignore[return-value]
     return value or default
 
 

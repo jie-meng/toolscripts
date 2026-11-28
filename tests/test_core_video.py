@@ -13,7 +13,7 @@ def test_parse_compress_answer(answer, quality):
     assert video.parse_compress_answer(answer) == quality
 
 
-def test_offer_compression_survives_eof(monkeypatch):
+def test_offer_compression_cancel_skips(monkeypatch):
     def eof(prompt=""):
         raise EOFError
 
@@ -21,9 +21,9 @@ def test_offer_compression_survives_eof(monkeypatch):
     monkeypatch.setattr("builtins.input", eof)
     monkeypatch.setattr(video, "compress_video", lambda p, quality: calls.append(quality))
 
-    video.offer_compression(Path("clip.mp4"))
+    assert video.offer_compression(Path("clip.mp4")) is None
 
-    assert calls == [1]
+    assert calls == []
 
 
 def test_offer_compression_skips_on_no(monkeypatch):
