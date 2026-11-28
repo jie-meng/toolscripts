@@ -6,6 +6,7 @@ import argparse
 import sys
 
 from toolscripts.adb.devices import select_device
+from toolscripts.adb.shell import shell_quote
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.prompts import ask
 from toolscripts.core.shell import run
@@ -29,7 +30,7 @@ def main() -> None:
         log.error("no deeplink entered")
         sys.exit(1)
 
-    cmd = ["adb", "-s", device, "shell", "am", "start", "-d", url]
+    cmd = ["adb", "-s", device, "shell", "am", "start", "-d", shell_quote(url)]
     log.info("running: %s", " ".join(cmd))
     try:
         run(cmd)
