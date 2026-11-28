@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import argparse
-import subprocess
 import sys
 from pathlib import Path
 
+from toolscripts.core import colors
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.prompts import ask
+from toolscripts.core.shell import require, run
+from toolscripts.git_utils import config_get
 
 log = get_logger(__name__)
 
@@ -24,16 +26,6 @@ def _git_repos() -> list[Path]:
     )
 
 
-def _config_get(repo: Path, key: str) -> str:
-    out = subprocess.run(
-        ["git", "-C", str(repo), "config", key],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    return out.stdout.strip() or "(not set)"
-
-
 def _do_read() -> None:
     repos = _git_repos()
     if not repos:
@@ -41,9 +33,9 @@ def _do_read() -> None:
         return
     print()
     for repo in repos:
-        name = _config_get(repo, "user.name")
-        email = _config_get(repo, "user.email")
-        print(f"\033[1m{repo.name}\033[0m")
+        name = config_get("user.name", path=repo) or "(not set)"
+        email = config_get("user.email", path=repo) or "(not set)"
+        print(colors.colored(repo.name, "", bold=True, stream=sys.stdout))
         print(f"  Username: {name}")
         print(f"  Email:    {email}")
 
@@ -65,8 +57,8 @@ def _do_write() -> None:
         sys.exit(1)
     print("\nUpdating git config for all repositories...\n")
     for repo in repos:
-        subprocess.run(["git", "-C", str(repo), "config", "user.name", name], check=True)
-        subprocess.run(["git", "-C", str(repo), "config", "user.email", email], check=True)
+        run(["git", "-C", str(repo), "config", "user.name", name])
+        run(["git", "-C", str(repo), "config", "user.email", email])
         log.success("%s", repo.name)
     print()
     log.success("all repositories updated")
@@ -83,6 +75,8 @@ def main() -> None:
     add_logging_flags(parser)
     args = parser.parse_args()
     configure_from_args(args)
+
+    require("git")
 
     if args.action == "read":
         _do_read()
