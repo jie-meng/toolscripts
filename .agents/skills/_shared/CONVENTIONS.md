@@ -190,6 +190,9 @@ agent discovers it on the reflex pass.
 | Running emulator of an AVD / stop it (waits until adb drops it) | `find_emulator_serial(avd)` → `str \| None`, `kill_emulator(serial)` → `bool` | `toolscripts.adb` |
 | Git branch snapshot (local+remote, tracking/gone/merged/worktree) | `collect_snapshot(path=".")` → `BranchSnapshot` | `toolscripts.git_utils.branches` |
 | Exit 1 unless git is installed and cwd is a work tree | `require_git_repo()` | `toolscripts.git_utils` |
+| Read a git config value (`""` when unset) | `config_get(key, *, path=".")` | `toolscripts.git_utils` |
+| Absolute path inside the git dir, honouring `core.hooksPath` / worktrees (e.g. hooks) | `git_path("hooks")` → `Path` | `toolscripts.git_utils` |
+| Default branch name / ref to diff a topic branch against (`origin/HEAD`, then main/master) | `default_branch()` → `"main"`, `default_base_ref()` → `"origin/main"` | `toolscripts.git_utils` |
 
 `require_platform` prints a yellow warning and exits **0** (intentional no-op,
 not a failure) on unsupported OSes.
