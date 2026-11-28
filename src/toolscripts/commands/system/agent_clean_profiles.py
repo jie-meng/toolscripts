@@ -32,7 +32,7 @@ class CleanPart:
 
     key: str  # stable id used by ``--del TOOL:KEY``
     label: str
-    paths: tuple[str, ...]  # "~"-relative; a trailing glob component is allowed
+    paths: tuple[str, ...]  # "~"-relative; any component may be a glob
     default: bool = True  # pre-checked in the curses picker
     note: str = ""  # what the user loses by deleting this part
 
@@ -202,26 +202,37 @@ TOOL_PROFILES: dict[str, ToolProfile] = {
 }
 
 
+_GLOB_CHARS = "*?["
+
+
+def _expand_spec(spec: str) -> list[Path]:
+    """Expand one path spec; glob characters may appear in any component."""
+
+    expanded = Path(spec).expanduser()
+    parts = expanded.parts
+    first_glob = next((i for i, c in enumerate(parts) if any(ch in c for ch in _GLOB_CHARS)), None)
+    if first_glob is None:
+        return [expanded] if expanded.exists() else []
+    base = Path(*parts[:first_glob]) if first_glob else Path(".")
+    pattern = str(Path(*parts[first_glob:]))
+    return sorted(m for m in base.glob(pattern) if m.exists())
+
+
 def resolve_part_paths(part: CleanPart) -> list[Path]:
     """Expand a part's path specs into existing paths.
 
-    The last component of a spec may be a glob (``~/.copilot/session-state/*``);
-    it is expanded against its parent directory. Results are deduplicated and
-    sorted.
+    Any component of a spec may be a glob
+    (``~/.cursor/projects/*/agent-transcripts/*``). Results are deduplicated
+    and sorted per spec.
     """
 
     paths: list[Path] = []
     seen: set[Path] = set()
     for spec in part.paths:
-        expanded = Path(spec).expanduser()
-        if any(ch in spec for ch in "*?["):
-            for match in sorted(expanded.parent.glob(expanded.name)):
-                if match.exists() and match not in seen:
-                    seen.add(match)
-                    paths.append(match)
-        elif expanded.exists() and expanded not in seen:
-            seen.add(expanded)
-            paths.append(expanded)
+        for match in _expand_spec(spec):
+            if match not in seen:
+                seen.add(match)
+                paths.append(match)
     return paths
 
 

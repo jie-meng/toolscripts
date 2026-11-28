@@ -160,3 +160,24 @@ def test_registry_contains_cli_agents_only() -> None:
     assert "dsh" not in TOOL_PROFILES
     # The CLI agents stay.
     assert {"copilot", "cline", "pi", "codebuddy", "opencode", "cursor"} <= set(TOOL_PROFILES)
+
+
+def test_resolve_part_paths_glob_in_middle_component(tmp_path: Path) -> None:
+    for proj in ("p1", "p2"):
+        d = tmp_path / "projects" / proj / "agent-transcripts"
+        d.mkdir(parents=True)
+        (d / f"{proj}.jsonl").write_text("x")
+    (tmp_path / "projects" / "p3").mkdir()  # no transcripts dir: must be ignored
+    spec = str(tmp_path / "projects" / "*" / "agent-transcripts" / "*")
+    resolved = resolve_part_paths(CleanPart("s", "s", (spec,), note=""))
+    assert [p.name for p in resolved] == ["p1.jsonl", "p2.jsonl"]
+
+
+def test_resolve_part_paths_expands_home_glob(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    d = tmp_path / ".cursor" / "projects" / "x" / "agent-transcripts"
+    d.mkdir(parents=True)
+    (d / "t.jsonl").write_text("x")
+    part = TOOL_PROFILES["cursor"].parts[0]
+    assert resolve_part_paths(part) == [d / "t.jsonl"]
