@@ -1,245 +1,70 @@
-"""``git-copy-diff`` - copy various git diffs to the clipboard, optionally with an AI review prompt."""
+"""``git-copy-diff`` - copy various git diffs to the clipboard, optionally with an AI review prompt.
+
+Requires ``git``; the PR mode also requires the GitHub CLI ``gh``. Failing
+git/gh commands are reported (via the shared excepthook) rather than being
+mistaken for an empty diff.
+"""
 
 from __future__ import annotations
 
 import argparse
 import re
-import subprocess
+import sys
 from urllib.parse import urlparse
 
 from toolscripts.core.clipboard import copy_to_clipboard
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
-from toolscripts.core.ui_curses import select_one
+from toolscripts.core.prompts import ask
+from toolscripts.core.shell import capture, require
+from toolscripts.core.ui_curses import select_many, select_one
+from toolscripts.git_utils import current_branch, default_base_ref, require_git_repo
 
 log = get_logger(__name__)
 
-
-def _run(cmd: list[str]) -> str | None:
-    try:
-        result = subprocess.run(cmd, check=True, capture_output=True, text=True)
-        return result.stdout
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return None
+# A handler returns (diff, info), or None when the user backed out of a picker.
+HandlerResult = tuple[str | None, dict[str, str]] | None
 
 
-def _current_branch() -> str:
-    out = _run(["git", "rev-parse", "--abbrev-ref", "HEAD"])
-    return (out or "").strip()
+def _git(*args: str) -> str:
+    return capture(["git", *args], strip=False)
 
 
 def _commit_format() -> str | None:
-    branch = _current_branch()
+    branch = current_branch()
     if not branch or branch.count("/") < 1:
         return None
     parts = branch.split("/", 2)
     return f"{parts[0]}[{parts[1]}] <message>"
 
 
-def _recent_commits(n: int = 50, offset: int = 0) -> list[tuple[str, str]]:
-    cmd = ["git", "log", "--oneline", "-n", str(n + offset), "--skip", str(offset)]
-    out = _run(cmd)
-    if not out:
-        return []
-    lines = out.strip().splitlines()[offset:]
+def _recent_commits(n: int) -> list[tuple[str, str]]:
+    """Return ``[(short_hash, subject), ...]`` for the last ``n`` commits of HEAD."""
+    # check=False: an unborn HEAD has no log; that is "no commits", not an error
+    out = capture(["git", "log", "-n", str(n), "--format=%h%x09%s"], check=False)
     commits: list[tuple[str, str]] = []
-    for line in lines:
-        if not line:
-            continue
-        parts = line.split(" ", 1)
-        commits.append((parts[0], parts[1] if len(parts) == 2 else ""))
-    return commits[:n]
+    for line in out.splitlines():
+        h, _, subject = line.partition("\t")
+        if h:
+            commits.append((h, subject))
+    return commits
 
 
-_PAGE_SIZE = 20
+def _commit_labels(commits: list[tuple[str, str]]) -> list[str]:
+    return [f"{h}  {subject}" for h, subject in commits]
 
 
-def _pick_commits_paginated(max_count: int) -> list[tuple[str, str]] | None:
-    """Curses paginated multi-select for commits. Returns selected commits or None on cancel."""
-    import contextlib
-    import curses
-
-    pages: dict[int, list[tuple[str, str]]] = {}
-    total_loaded = 0
-    page_offset = 0
-    selected: set[int] = set()
-    cursor = 0
-    top = 0
-    sel_scroll = 0
-    has_more = True
-
-    def _ensure_page(page_idx: int) -> None:
-        nonlocal has_more, total_loaded
-        if page_idx in pages or not has_more:
-            return
-        offset = page_idx * _PAGE_SIZE
-        page = _recent_commits(_PAGE_SIZE, offset)
-        if not page:
-            has_more = False
-            return
-        pages[page_idx] = page
-        total_loaded += len(page)
-        if len(page) < _PAGE_SIZE:
-            has_more = False
-
-    def _page_commits() -> list[tuple[str, str]]:
-        idx = page_offset // _PAGE_SIZE
-        return pages.get(idx, [])
-
-    def _get_commit(abs_idx: int) -> tuple[str, str]:
-        page_idx = abs_idx // _PAGE_SIZE
-        local_idx = abs_idx % _PAGE_SIZE
-        return pages[page_idx][local_idx]
-
-    def _draw(stdscr: curses.window) -> None:
-        nonlocal top, sel_scroll
-        stdscr.clear()
-        stdscr.addstr(0, 0, "Select commits", curses.A_BOLD)
-        hint = "j/k move | h/l prev/next page | Space toggle | a all/none | Enter confirm | q quit"
-        stdscr.addstr(1, 0, hint, curses.color_pair(3))
-
-        height, width = stdscr.getmaxyx()
-        body_row = 3
-        page_items = _page_commits()
-        total_items = len(page_items)
-        list_h = min(_PAGE_SIZE, height - body_row - 3)
-
-        if cursor < top:
-            top = cursor
-        elif cursor >= top + list_h:
-            top = cursor - list_h + 1
-
-        visible = range(top, min(top + list_h, total_items))
-        row = body_row
-        for idx in visible:
-            h, m = page_items[idx]
-            abs_idx = page_offset + idx
-            marker = "[x]" if abs_idx in selected else "[ ]"
-            attr = curses.A_REVERSE if cursor == idx else 0
-            color = curses.color_pair(5) if abs_idx in selected else curses.color_pair(4)
-            with contextlib.suppress(curses.error):
-                text = f"  {marker}  {h} {m}"[: width - 1]
-                stdscr.addstr(row, 0, text, attr | color)
-            row += 1
-
-        sep_row = body_row + list_h
-        with contextlib.suppress(curses.error):
-            stdscr.addstr(sep_row, 0, " " + "-" * min(width - 2, 60), curses.color_pair(3))
-
-        sel_start = sep_row + 1
-        sel_area_h = height - sel_start - 2
-        count = len(selected)
-        if sel_area_h > 0:
-            with contextlib.suppress(curses.error):
-                stdscr.addstr(
-                    sel_start, 0, f"  Selected ({count}):", curses.A_BOLD | curses.color_pair(5)
-                )
-            if selected:
-                sel_list = sorted(selected)
-                if sel_scroll >= len(sel_list):
-                    sel_scroll = 0
-                vis_sel = sel_list[sel_scroll : sel_scroll + sel_area_h - 2]
-                for i, idx in enumerate(vis_sel):
-                    h, m = _get_commit(idx)
-                    with contextlib.suppress(curses.error):
-                        text = f"    {i + sel_scroll + 1:2}. {h} {m}"[: width - 1]
-                        stdscr.addstr(sel_start + 1 + i, 0, text, curses.color_pair(5))
-            else:
-                with contextlib.suppress(curses.error):
-                    stdscr.addstr(sel_start + 1, 0, "    (none)", curses.color_pair(4))
-
-        page_num = page_offset // _PAGE_SIZE + 1
-        status = f"  {count} selected | page {page_num} | {total_loaded} loaded"
-        with contextlib.suppress(curses.error):
-            stdscr.addstr(height - 1, 0, status, curses.color_pair(3))
-        stdscr.refresh()
-
-    def _run(stdscr: curses.window) -> list[tuple[str, str]] | None:
-        nonlocal cursor, top, sel_scroll, page_offset, selected
-
-        curses.curs_set(0)
-        curses.use_default_colors()
-        curses.init_pair(1, curses.COLOR_CYAN, -1)
-        curses.init_pair(2, curses.COLOR_RED, -1)
-        curses.init_pair(3, curses.COLOR_YELLOW, -1)
-        curses.init_pair(4, curses.COLOR_WHITE, -1)
-        curses.init_pair(5, curses.COLOR_GREEN, -1)
-
-        _ensure_page(0)
-        if not pages:
-            return None
-
-        while True:
-            _draw(stdscr)
-            key = stdscr.getch()
-
-            page_items = _page_commits()
-            total_items = len(page_items)
-
-            if total_items == 0:
-                if key in (ord("h"), ord("q"), 27):
-                    if key in (ord("q"), 27):
-                        return None
-                    if page_offset >= _PAGE_SIZE:
-                        page_offset -= _PAGE_SIZE
-                        cursor = 0
-                        top = 0
-                continue
-
-            if key == curses.KEY_UP or key == ord("k"):
-                cursor = max(0, cursor - 1)
-            elif key == curses.KEY_DOWN or key == ord("j"):
-                cursor = min(total_items - 1, cursor + 1)
-            elif key == ord("g"):
-                key2 = stdscr.getch()
-                if key2 == ord("g"):
-                    cursor = 0
-            elif key == ord("G"):
-                cursor = total_items - 1
-            elif key == ord("l"):
-                next_offset = page_offset + _PAGE_SIZE
-                next_page_idx = next_offset // _PAGE_SIZE
-                if has_more:
-                    _ensure_page(next_page_idx)
-                if next_page_idx in pages:
-                    page_offset = next_offset
-                    cursor = 0
-                    top = 0
-            elif key == ord("h"):
-                if page_offset >= _PAGE_SIZE:
-                    page_offset -= _PAGE_SIZE
-                    cursor = 0
-                    top = 0
-            elif key == ord(" "):
-                if cursor < len(page_items):
-                    abs_idx = page_offset + cursor
-                    if abs_idx in selected:
-                        selected.discard(abs_idx)
-                    else:
-                        selected.add(abs_idx)
-            elif key == ord("a"):
-                page_abs = {page_offset + i for i in range(len(page_items))}
-                if selected & page_abs == page_abs:
-                    selected -= page_abs
-                else:
-                    selected |= page_abs
-            elif key in (curses.KEY_ENTER, 10, 13) or key == ord("o"):
-                return [_get_commit(i) for i in sorted(selected)]
-            elif key in (ord("q"), 27):
-                return None
-
-    return curses.wrapper(_run)
-
-
-def _staged_diff() -> tuple[str | None, dict[str, str]]:
+def _staged_diff(_count: int) -> HandlerResult:
+    require_git_repo()
     return (
-        _run(["git", "diff", "--cached"]),
+        _git("diff", "--cached"),
         {"success_msg": "Staged diff copied to clipboard.", "empty_msg": "No staged diff to copy."},
     )
 
 
-def _working_diff() -> tuple[str | None, dict[str, str]]:
+def _working_diff(_count: int) -> HandlerResult:
+    require_git_repo()
     return (
-        _run(["git", "diff"]),
+        _git("diff"),
         {
             "success_msg": "Working directory diff copied to clipboard.",
             "empty_msg": "No diff to copy.",
@@ -247,35 +72,39 @@ def _working_diff() -> tuple[str | None, dict[str, str]]:
     )
 
 
-def _single_commit_diff(count: int = 50) -> tuple[str | None, dict[str, str]]:
-    commits = _pick_commits_paginated(count)
+def _single_commit_diff(count: int) -> HandlerResult:
+    require_git_repo()
+    commits = _recent_commits(count)
     if not commits:
-        return None, {}
-    h = commits[0][0]
-    diff = _run(["git", "show", h])
-    return diff, {
+        return None, {"empty_msg": "No commits found."}
+    idx = select_one(f"Select a commit (last {len(commits)})", _commit_labels(commits))
+    if idx is None:
+        return None
+    h = commits[idx][0]
+    return _git("show", h), {
         "success_msg": f"Diff of commit {h} copied to clipboard.",
         "empty_msg": "No diff to copy.",
     }
 
 
-def _multi_commit_diff(count: int = 50) -> tuple[str | None, dict[str, str]]:
-    commits = _pick_commits_paginated(count)
+def _multi_commit_diff(count: int) -> HandlerResult:
+    require_git_repo()
+    commits = _recent_commits(count)
     if not commits:
-        return None, {}
-    hashes = [h for h, _ in commits]
+        return None, {"empty_msg": "No commits found."}
+    picked = select_many(f"Select commits (last {len(commits)})", _commit_labels(commits))
+    if picked is None:
+        return None
+    if not picked:
+        return None, {"empty_msg": "No commits selected."}
+    hashes = [commits[i][0] for i in sorted(picked)]
 
-    chunks = []
-    for h in hashes:
-        d = _run(["git", "show", h])
-        if d and d.strip():
-            chunks.append(d.rstrip())
-    diff = "\n\n".join(chunks)
-
-    if not diff or not diff.strip():
-        return None, {"empty_msg": "No diff to copy."}
+    chunks = [d.rstrip() for d in (_git("show", h) for h in hashes) if d.strip()]
     labels = " ".join(hashes)
-    return diff, {"success_msg": f"Diff of {labels} copied to clipboard."}
+    return "\n\n".join(chunks), {
+        "success_msg": f"Diff of {labels} copied to clipboard.",
+        "empty_msg": "No diff to copy.",
+    }
 
 
 def _parse_pr(value: str) -> tuple[str | None, str | None, str, str | None]:
@@ -304,9 +133,10 @@ def _parse_pr(value: str) -> tuple[str | None, str | None, str, str | None]:
     return None, None, value, None
 
 
-def _pr_diff() -> tuple[str | None, dict[str, str]]:
-    raw = input("Enter PR URL, number (e.g. 123) or owner/repo#number: ")
-    if not raw.strip():
+def _pr_diff(_count: int) -> HandlerResult:
+    require("gh")
+    raw = ask("Enter PR URL, number (e.g. 123) or owner/repo#number")
+    if not raw:
         return None, {"empty_msg": "No PR provided."}
     repo, number, original, host = _parse_pr(raw)
 
@@ -320,49 +150,29 @@ def _pr_diff() -> tuple[str | None, dict[str, str]]:
         cmd = ["gh", "pr", "diff", original]
 
     log.info("running: %s", " ".join(cmd))
-    return _run(cmd), {
+    return capture(cmd, strip=False), {
         "success_msg": "PR diff copied to clipboard.",
         "empty_msg": "No diff to copy.",
     }
 
 
-def _branch_diff() -> tuple[str | None, dict[str, str]]:
-    current = _current_branch()
-    if not current:
-        return None, {"empty_msg": "Could not determine the current branch."}
-    candidates = [
-        "origin/main",
-        "origin/master",
-        "origin/develop",
-        "origin/dev",
-        "main",
-        "master",
-        "develop",
-        "dev",
-    ]
-    auto = next(
-        (c for c in candidates if _run(["git", "rev-parse", "--verify", c]) is not None), None
-    )
+def _branch_diff(_count: int) -> HandlerResult:
+    require_git_repo()
+    branch = current_branch()
+    current = branch or "HEAD"  # detached HEAD: diff the checked-out commit
+    auto = default_base_ref()
     if auto:
-        user = input(
-            f"Automatically selected '{auto}' as the base. "
-            "Press Enter to confirm, or enter a different branch/commit hash: "
-        ).strip()
-        base = user or auto
+        base = ask("Base branch or commit to diff against", default=auto)
     else:
-        user = input(
-            "Could not automatically find a base branch. Enter a base branch or commit hash: "
-        ).strip()
-        if not user:
-            return None, {"empty_msg": "No base branch provided. Aborting."}
-        base = user
+        base = ask("Could not detect a base branch. Enter a base branch or commit hash")
+    if not base:
+        return None, {"empty_msg": "No base branch provided. Aborting."}
 
     log.info("running: git diff %s...%s", base, current)
-    diff = _run(["git", "diff", f"{base}...{current}"])
-    return diff, {
-        "success_msg": f"Diff of branch '{current}' from base '{base}' copied to clipboard.",
+    return _git("diff", f"{base}...{current}"), {
+        "success_msg": f"Diff of '{current}' from base '{base}' copied to clipboard.",
         "empty_msg": "No diff to copy.",
-        "current_branch": current,
+        "current_branch": branch,
     }
 
 
@@ -406,7 +216,7 @@ def _ask_prompt_type() -> str | None:
 def _format_and_copy(diff: str, prompt_type: str | None, info: dict[str, str]) -> None:
     payload = "```\n" + diff + "\n```\n"
     if prompt_type:
-        current = info.get("current_branch") or _current_branch()
+        current = info.get("current_branch") or current_branch()
         fmt = _commit_format()
         if prompt_type == "en":
             commit_instr = "   - Generate a concise, accurate, and conventional commit message for this change."
@@ -425,10 +235,10 @@ def _format_and_copy(diff: str, prompt_type: str | None, info: dict[str, str]) -
                 )
             payload += "\n\n" + _PROMPT_ZH.format(commit_msg_instruction=commit_instr)
 
-    if copy_to_clipboard(payload):
-        log.success(info.get("success_msg", "Diff copied to clipboard."))
-    else:
-        log.warning("could not copy to clipboard")
+    if not copy_to_clipboard(payload):
+        log.error("could not copy to clipboard (install pbcopy / wl-copy / xclip / xsel)")
+        sys.exit(1)
+    log.success(info.get("success_msg", "Diff copied to clipboard."))
 
 
 def _review_prompt_only() -> None:
@@ -440,14 +250,16 @@ def _review_prompt_only() -> None:
         text = _PROMPT_EN.format(
             commit_msg_instruction="   - Generate a concise, accurate, and conventional commit message."
         )
-        copy_to_clipboard(text)
-        log.success("English review prompt copied to clipboard.")
-    elif sel == 1:
+        done = "English review prompt copied to clipboard."
+    else:
         text = _PROMPT_ZH.format(
             commit_msg_instruction="   - 为此变更生成简洁、准确且符合规范的提交信息，提交信息使用英文。"
         )
-        copy_to_clipboard(text)
-        log.success("中文审查提示已复制到剪贴板。")
+        done = "中文审查提示已复制到剪贴板。"
+    if copy_to_clipboard(text):
+        log.success(done)
+    else:
+        log.error("could not copy to clipboard (install pbcopy / wl-copy / xclip / xsel)")
 
 
 def main() -> None:
@@ -492,10 +304,10 @@ def main() -> None:
             _review_prompt_only()
             continue
 
-        if sel in (2, 3):
-            diff, info = handlers[sel](args.count)
-        else:
-            diff, info = handlers[sel]()
+        result = handlers[sel](max(1, args.count))
+        if result is None:  # backed out of a picker
+            continue
+        diff, info = result
         if diff is None or not diff.strip():
             log.info(info.get("empty_msg", "No diff to copy."))
             return
