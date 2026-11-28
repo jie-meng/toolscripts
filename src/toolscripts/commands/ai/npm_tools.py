@@ -11,6 +11,7 @@ from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.npm_global import read_global_packages
+from toolscripts.core.prompts import yes_no
 from toolscripts.core.shell import CommandNotFoundError, capture, require
 
 log = get_logger(__name__)
@@ -61,12 +62,22 @@ class _VersionFetcher:
             return all(v is not _PENDING for v in self._versions.values())
 
 
-def _run_ops_outside_curses(stdscr, ops: list[tuple[str, str]]) -> None:  # type: ignore[no-untyped-def]
+def _run_ops_outside_curses(stdscr, ops: list[tuple[str, str]]) -> bool:  # type: ignore[no-untyped-def]
+    """Run npm ops with the TUI suspended. Returns False if the user declined."""
     import curses
 
     curses.def_prog_mode()
     curses.endwin()
     print()
+    removals = sorted(pkg for action, pkg in ops if action == "uninstall")
+    if removals:
+        for pkg in removals:
+            print(f"  - {pkg}")
+        if not yes_no(f"uninstall {len(removals)} global package(s)?", default=False):
+            curses.reset_prog_mode()
+            stdscr.keypad(True)
+            stdscr.refresh()
+            return False
     for action, pkg in ops:
         if action == "uninstall":
             log.info("uninstalling %s ...", pkg)
@@ -80,6 +91,7 @@ def _run_ops_outside_curses(stdscr, ops: list[tuple[str, str]]) -> None:  # type
     curses.reset_prog_mode()
     stdscr.keypad(True)
     stdscr.refresh()
+    return True
 
 
 def _draw(stdscr, *, installed, pkg_names, fetcher, nav_pos, scroll_top, selected, current_name):  # type: ignore[no-untyped-def]
@@ -226,7 +238,8 @@ def _curses_loop(stdscr) -> None:  # type: ignore[no-untyped-def]
                 selected.add(current_name)
         elif key in (ord("d"), ord("D")) and selected:
             ops = [("uninstall", t) for t in selected]
-            _run_ops_outside_curses(stdscr, ops)
+            if not _run_ops_outside_curses(stdscr, ops):
+                continue
             installed = _list_installed()
             pkg_names = sorted(installed.keys())
             fetcher = _VersionFetcher(pkg_names)
