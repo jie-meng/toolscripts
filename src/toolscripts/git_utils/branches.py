@@ -68,8 +68,15 @@ class LocalBranch:
 
     @property
     def safe_to_delete(self) -> bool:
-        """True when ``git branch -d`` would accept this branch."""
-        return self.merged_into_head or self.merged_into_upstream
+        """True when ``git branch -d`` would accept this branch.
+
+        git checks against the upstream when one is configured and still
+        exists, and only otherwise against HEAD — so a branch merged into
+        HEAD but ahead of its upstream is still refused.
+        """
+        if self.upstream and not self.gone:
+            return self.merged_into_upstream
+        return self.merged_into_head
 
 
 @dataclass

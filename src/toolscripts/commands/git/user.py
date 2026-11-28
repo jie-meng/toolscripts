@@ -3,26 +3,19 @@
 from __future__ import annotations
 
 import argparse
-import subprocess
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
-from toolscripts.core.prompts import ask
+from toolscripts.core.prompts import ask, choice
+from toolscripts.core.shell import run
+from toolscripts.git_utils import config_get, require_git_repo
 
 log = get_logger(__name__)
 
 
-def _config_get(key: str) -> str:
-    try:
-        out = subprocess.run(["git", "config", key], capture_output=True, text=True, check=False)
-        return out.stdout.strip() or "(not set)"
-    except FileNotFoundError:
-        return "(git not found)"
-
-
 def _show() -> None:
     print()
-    print(f"Git Username: {_config_get('user.name')}")
-    print(f"Git Email:    {_config_get('user.email')}")
+    print(f"Git Username: {config_get('user.name') or '(not set)'}")
+    print(f"Git Email:    {config_get('user.email') or '(not set)'}")
     print()
 
 
@@ -35,8 +28,8 @@ def _set() -> None:
     if not email:
         log.warning("no email entered, skipping")
         return
-    subprocess.run(["git", "config", "user.name", name], check=True)
-    subprocess.run(["git", "config", "user.email", email], check=True)
+    run(["git", "config", "user.name", name])
+    run(["git", "config", "user.email", email])
     log.success("git config updated")
 
 
@@ -49,24 +42,18 @@ def main() -> None:
     args = parser.parse_args()
     configure_from_args(args)
 
+    require_git_repo()
+
+    options = ["Display Git Username and Email", "Set Git Username and Email", "Exit"]
     while True:
-        print("\nPlease select an option:")
-        print("1) Display Git Username and Email")
-        print("2) Set Git Username and Email")
-        print("0) Exit")
-        try:
-            choice = input("Enter your choice (1/2/0): ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
-            return
-        if choice == "1":
+        print()
+        sel = choice("Please select an option:", options)
+        if sel == 0:
             _show()
-        elif choice == "2":
+        elif sel == 1:
             _set()
-        elif choice == "0":
-            return
         else:
-            log.warning("invalid choice")
+            return
 
 
 if __name__ == "__main__":

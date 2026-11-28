@@ -69,3 +69,81 @@ def get_diff(
     if against:
         cmd.append(against)
     return capture(cmd, strip=False)
+
+
+def config_get(key: str, *, path: str | Path = ".") -> str:
+    """Return ``git config <key>`` as seen from ``path``, or ``""`` when unset."""
+    return capture(["git", "-C", str(path), "config", key], check=False)
+
+
+def git_path(name: str, *, path: str | Path = ".") -> Path:
+    """Resolve ``git rev-parse --git-path <name>`` to an absolute path.
+
+    Unlike joining onto ``.git/`` by hand this honours ``core.hooksPath``,
+    linked worktrees (hooks live in the common dir) and subdirectories.
+    """
+    out = capture(["git", "-C", str(path), "rev-parse", "--git-path", name])
+    return (Path(path).resolve() / out).resolve()
+
+
+def _ref_exists(ref: str, path: str | Path) -> bool:
+    out = capture(
+        ["git", "-C", str(path), "rev-parse", "--verify", "--quiet", ref],
+        check=False,
+    )
+    return bool(out)
+
+
+def _pick_remote(path: str | Path, remote: str | None) -> str | None:
+    remotes = capture(["git", "-C", str(path), "remote"], check=False).splitlines()
+    if remote:
+        return remote if remote in remotes else None
+    if "origin" in remotes:
+        return "origin"
+    return remotes[0] if len(remotes) == 1 else None
+
+
+def default_branch(path: str | Path = ".", *, remote: str | None = None) -> str | None:
+    """Return the name of the repo's default branch (e.g. ``"main"``), or None.
+
+    Prefers what the remote says (``refs/remotes/<remote>/HEAD``, set by
+    ``git clone`` / ``git remote set-head``), then falls back to ``main`` /
+    ``master`` existing locally or on the remote. ``remote`` defaults to
+    ``origin`` (or the only remote, if there is exactly one).
+    """
+    name = _pick_remote(path, remote)
+    if name:
+        head = capture(
+            [
+                "git",
+                "-C",
+                str(path),
+                "symbolic-ref",
+                "--quiet",
+                "--short",
+                f"refs/remotes/{name}/HEAD",
+            ],
+            check=False,
+        )
+        if head.startswith(f"{name}/"):
+            return head[len(name) + 1 :]
+    for candidate in ("main", "master"):
+        if _ref_exists(f"refs/heads/{candidate}", path):
+            return candidate
+        if name and _ref_exists(f"refs/remotes/{name}/{candidate}", path):
+            return candidate
+    return None
+
+
+def default_base_ref(path: str | Path = ".", *, remote: str | None = None) -> str | None:
+    """Ref to compare a topic branch against: ``<remote>/<default>`` when that
+    remote-tracking ref exists (it's what will be merged into), else the local
+    default branch. None when no default branch can be found.
+    """
+    branch = default_branch(path, remote=remote)
+    if not branch:
+        return None
+    name = _pick_remote(path, remote)
+    if name and _ref_exists(f"refs/remotes/{name}/{branch}", path):
+        return f"{name}/{branch}"
+    return branch

@@ -10,8 +10,10 @@ Rules
   → conventional commit with the matching type and an inferred scope.
 - Scope comes from the dominant top-level directory of the staged files.
 - Action (add / update / remove) comes from git status codes.
-- The TUI is a custom curses screen: branch info + staged summary at the top,
-  message list in the middle, amend toggle at the bottom.
+- The TUI is a custom curses screen (non-list layout: branch info + staged
+  summary above the message list). A custom message is typed at a normal
+  prompt after leaving curses, so any input method / unicode works.
+- On a detached HEAD no branch-based hints are used.
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ import sys
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
-from toolscripts.core.prompts import yes_no
+from toolscripts.core.prompts import ask, yes_no
 from toolscripts.core.shell import capture, run
 from toolscripts.git_utils.repo import current_branch, require_git_repo
 
@@ -92,9 +94,10 @@ _STATUS_LABEL: dict[str, str] = {
 def _parse_branch(branch: str) -> tuple[str | None, str | None]:
     """Return (commit_type, description_hint) from branch name.
 
-    Returns (None, None) for trunk branches → caller omits the type prefix.
+    Returns (None, None) for trunk branches and detached HEAD (empty name)
+    → caller omits the type prefix.
     """
-    if branch.lower() in TRUNK_BRANCHES:
+    if not branch or branch.lower() in TRUNK_BRANCHES:
         return None, None
 
     if "/" in branch:
@@ -128,19 +131,34 @@ def _parse_branch(branch: str) -> tuple[str | None, str | None]:
 
 def _get_staged_info() -> tuple[list[tuple[str, str]], str]:
     """Return ([(status_code, path), ...], shortstat_line)."""
-    raw = capture(["git", "diff", "--cached", "--name-status"], check=False)
-    files: list[tuple[str, str]] = []
-    for line in raw.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        parts = line.split("\t")
-        status_code = parts[0][0]  # first char: M, A, D, R, C …
-        path = parts[-1]  # last field is the (new) path
-        files.append((status_code, path))
+    raw = capture(["git", "diff", "--cached", "--name-status", "-z"], check=False, strip=False)
+    files = _parse_name_status_z(raw)
 
     shortstat = capture(["git", "diff", "--cached", "--shortstat"], check=False).strip()
     return files, shortstat
+
+
+def _parse_name_status_z(raw: str) -> list[tuple[str, str]]:
+    """Parse ``--name-status -z`` output into ``[(status_code, path), ...]``.
+
+    ``-z`` keeps paths verbatim (no C-quoting of spaces / non-ASCII). Renames
+    and copies carry two paths (old, new); the new one is kept.
+    """
+    tokens = raw.split("\0")
+    files: list[tuple[str, str]] = []
+    i = 0
+    while i < len(tokens):
+        status = tokens[i]
+        if not status:
+            i += 1
+            continue
+        code = status[0]  # M, A, D, R, C … (R/C carry a similarity score)
+        n_paths = 2 if code in ("R", "C") else 1
+        paths = tokens[i + 1 : i + 1 + n_paths]
+        i += 1 + n_paths
+        if paths:
+            files.append((code, paths[-1]))
+    return files
 
 
 def _dominant_scope(paths: list[str]) -> str:
@@ -337,7 +355,9 @@ def _run_commit_ui(
 ) -> str | None:
     """Show a curses commit wizard.
 
-    Returns the selected message, or None when the user cancels.
+    Returns the selected message, or None when the user cancels. Picking
+    the custom entry leaves curses and asks for the message at a normal
+    prompt; an empty answer returns to the list.
 
     Layout
     ------
@@ -357,7 +377,11 @@ def _run_commit_ui(
         sys.exit(1)
 
     commit_type, _ = _parse_branch(branch)
-    type_hint = f"  [{commit_type}:]" if commit_type else "  [trunk]"
+    if not branch:
+        type_hint = "  [detached]"
+    else:
+        type_hint = f"  [{commit_type}:]" if commit_type else "  [trunk]"
+    branch_label = branch or "(detached HEAD)"
 
     file_lines: list[str] = []
     for s, p in staged_files[:4]:
@@ -369,15 +393,9 @@ def _run_commit_ui(
     CUSTOM_LABEL = "[ \u270e enter custom message ]"
     items = suggestions + [CUSTOM_LABEL]
 
-    state = {
-        "cursor": 0,
-        "edit_mode": False,
-        "edit_buf": "",
-        "result_msg": None,
-        "cancelled": False,
-    }
+    state: dict[str, int | None] = {"cursor": 0, "chosen": None}
 
-    def _draw(stdscr, cursor: int, edit_mode: bool, edit_buf: str) -> None:
+    def _draw(stdscr, cursor: int) -> None:
         import curses
 
         stdscr.erase()
@@ -391,7 +409,7 @@ def _run_commit_ui(
         row = 0
         put(
             row,
-            f" git-quick-commit  branch: {branch}{type_hint}",
+            f" git-quick-commit  branch: {branch_label}{type_hint}",
             curses.A_BOLD | curses.color_pair(1),
         )
         row += 1
@@ -405,38 +423,25 @@ def _run_commit_ui(
             stdscr.hline(row, 0, curses.ACS_HLINE, w)
         row += 1
 
-        if not edit_mode:
-            put(row, " Commit message:", curses.A_BOLD | curses.color_pair(4))
-            row += 1
-            for i, item in enumerate(items):
-                is_sel = i == cursor
-                marker = ">" if is_sel else " "
-                attr = curses.A_BOLD | curses.A_REVERSE if is_sel else 0
-                color = (
-                    curses.color_pair(3)
-                    if i == len(items) - 1
-                    else (curses.color_pair(2) if is_sel else curses.color_pair(4))
-                )
-                put(row, f"  {marker}  {item}", attr | color)
-                row += 1
-        else:
-            put(row, " Custom commit message:", curses.color_pair(3))
-            row += 1
-            put(row, f" > {edit_buf}_", curses.A_BOLD | curses.color_pair(2))
-            row += 1
-            put(row, "  Enter to confirm  Esc to cancel", curses.color_pair(3))
+        put(row, " Commit message:", curses.A_BOLD | curses.color_pair(4))
+        row += 1
+        for i, item in enumerate(items):
+            is_sel = i == cursor
+            marker = ">" if is_sel else " "
+            attr = curses.A_BOLD | curses.A_REVERSE if is_sel else 0
+            color = (
+                curses.color_pair(3)
+                if i == len(items) - 1
+                else (curses.color_pair(2) if is_sel else curses.color_pair(4))
+            )
+            put(row, f"  {marker}  {item}", attr | color)
             row += 1
 
         with contextlib.suppress(curses.error):
             stdscr.hline(row, 0, curses.ACS_HLINE, w)
         row += 1
 
-        hint = (
-            " type message  Enter confirm  Esc cancel"
-            if edit_mode
-            else " j/k move  Enter commit  q quit"
-        )
-        put(min(row, h - 1), hint, curses.color_pair(3))
+        put(min(row, h - 1), " j/k move  Enter commit  q quit", curses.color_pair(3))
         stdscr.refresh()
 
     def _curses_main(stdscr) -> None:
@@ -449,59 +454,39 @@ def _run_commit_ui(
         curses.init_pair(3, curses.COLOR_YELLOW, -1)  # hints / custom option
         curses.init_pair(4, curses.COLOR_WHITE, -1)  # normal text
 
-        cursor = 0
-        edit_mode = False
-        edit_buf = ""
+        cursor = state["cursor"] or 0
 
         while True:
-            _draw(stdscr, cursor, edit_mode, edit_buf)
+            _draw(stdscr, cursor)
             key = stdscr.getch()
 
-            if edit_mode:
-                if key in (curses.KEY_ENTER, 10, 13):
-                    msg = edit_buf.strip()
-                    if msg:
-                        state["result_msg"] = msg
-                        return
-                    edit_mode = False
-                elif key == 27:  # Esc
-                    edit_mode = False
-                    edit_buf = ""
-                    with contextlib.suppress(curses.error):
-                        curses.curs_set(0)
-                elif key in (curses.KEY_BACKSPACE, 127, 8):
-                    edit_buf = edit_buf[:-1]
-                elif 32 <= key < 127:
-                    edit_buf += chr(key)
-            else:
-                if key in (ord("q"), 27):
-                    state["cancelled"] = True
-                    return
-                elif key in (curses.KEY_UP, ord("k")):
-                    cursor = max(0, cursor - 1)
-                elif key in (curses.KEY_DOWN, ord("j")):
-                    cursor = min(len(items) - 1, cursor + 1)
-                elif key in (curses.KEY_ENTER, 10, 13):
-                    if cursor == len(items) - 1:
-                        edit_mode = True
-                        edit_buf = ""
-                        with contextlib.suppress(curses.error):
-                            curses.curs_set(1)
-                    else:
-                        state["result_msg"] = items[cursor]
-                        return
+            if key in (ord("q"), 27):
+                return
+            elif key in (curses.KEY_UP, ord("k")):
+                cursor = max(0, cursor - 1)
+            elif key in (curses.KEY_DOWN, ord("j")):
+                cursor = min(len(items) - 1, cursor + 1)
+            elif key in (curses.KEY_ENTER, 10, 13):
+                state["chosen"] = cursor
+                return
 
-    try:
-        import curses
+    while True:
+        state["chosen"] = None
+        try:
+            curses.wrapper(_curses_main)
+        except Exception as exc:  # noqa: BLE001
+            log.error("curses error: %s", exc)
+            sys.exit(1)
 
-        curses.wrapper(_curses_main)
-    except Exception as exc:  # noqa: BLE001
-        log.error("curses error: %s", exc)
-        sys.exit(1)
-
-    if state["cancelled"] or state["result_msg"] is None:
-        return None
-    return state["result_msg"]
+        chosen = state["chosen"]
+        if chosen is None:
+            return None
+        if chosen < len(suggestions):
+            return suggestions[chosen]
+        message = ask("Custom commit message (empty to go back)")
+        if message:
+            return message
+        state["cursor"] = chosen
 
 
 # ---------------------------------------------------------------------------
@@ -526,7 +511,6 @@ def main() -> None:
     branch = current_branch()
     if not branch:
         log.warning("detached HEAD — proceeding without branch-based hints")
-        branch = "(detached)"
 
     staged_files, shortstat = _get_staged_info()
     if not staged_files:

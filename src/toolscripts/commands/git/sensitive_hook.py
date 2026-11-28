@@ -1,13 +1,23 @@
-"""``git-sensitive-hook`` - install a commit-msg hook that blocks sensitive terms in staged diffs."""
+"""``git-install-sensitive-hook`` - install a commit-msg hook that blocks sensitive terms in staged diffs.
+
+The hook goes wherever git actually runs hooks from (``git rev-parse
+--git-path hooks``), so ``core.hooksPath``, linked worktrees and running
+from a subdirectory all work. An existing, different ``commit-msg`` hook
+(e.g. Gerrit's Change-Id hook) is backed up, never silently overwritten.
+
+The ANSI escapes inside the generated hook are intentional: the hook runs
+standalone, without toolscripts on its path.
+"""
 
 from __future__ import annotations
 
 import argparse
 import os
 import sys
-from pathlib import Path
 
+from toolscripts.core.files import write_with_backup
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
+from toolscripts.git_utils import git_path, require_git_repo
 
 log = get_logger(__name__)
 
@@ -80,25 +90,9 @@ if __name__ == "__main__":
 """
 
 
-def _resolve_git_dir(cwd: Path) -> Path:
-    git_path = cwd / ".git"
-    if git_path.is_dir():
-        return git_path
-    if git_path.is_file():
-        first = git_path.read_text(encoding="utf-8").splitlines()[0].strip()
-        if not first.startswith("gitdir:"):
-            raise RuntimeError(f"unexpected .git file format: {git_path}")
-        target = first.split(":", 1)[1].strip()
-        target_path = Path(target)
-        if not target_path.is_absolute():
-            target_path = (cwd / target_path).resolve()
-        return target_path
-    raise RuntimeError(f".git not found in current directory: {cwd}")
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="git-sensitive-hook",
+        prog="git-install-sensitive-hook",
         description="Install a commit-msg hook that blocks sensitive terms in staged changes.",
     )
     parser.add_argument("terms", nargs="*", help="sensitive terms (space separated)")
@@ -108,31 +102,21 @@ def main() -> None:
 
     if not args.terms:
         log.error("please provide at least one sensitive term")
-        log.warning("example: git-sensitive-hook aaa bbb ccc")
+        log.warning("example: git-install-sensitive-hook aaa bbb ccc")
         sys.exit(2)
 
-    try:
-        git_dir = _resolve_git_dir(Path.cwd())
-    except RuntimeError as exc:
-        log.error("%s", exc)
-        sys.exit(1)
+    require_git_repo()
 
-    hooks_dir = git_dir / "hooks"
-    hooks_dir.mkdir(parents=True, exist_ok=True)
-    hook_path = hooks_dir / "commit-msg"
+    hook_path = git_path("hooks") / "commit-msg"
     content = _HOOK_TEMPLATE.replace("__TERMS__", repr(list(args.terms)))
 
-    if hook_path.exists():
-        try:
-            if hook_path.read_text(encoding="utf-8") == content:
-                log.success("commit-msg hook already up to date at %s", hook_path)
-                log.info("sensitive terms: %s", ", ".join(args.terms))
-                return
-        except OSError:
-            pass
-
-    hook_path.write_text(content, encoding="utf-8")
+    written = write_with_backup(hook_path, content)
     os.chmod(hook_path, 0o755)
+    if not written:
+        log.success("commit-msg hook already up to date at %s", hook_path)
+        log.info("sensitive terms: %s", ", ".join(args.terms))
+        return
+
     log.success("installed commit-msg hook at %s", hook_path)
     log.info("sensitive terms: %s", ", ".join(args.terms))
 

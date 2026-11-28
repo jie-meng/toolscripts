@@ -91,3 +91,21 @@ def test_snapshot_on_unborn_repo(tmp_path: Path) -> None:
     snap = collect_snapshot(work)
     assert snap.current == "master"  # unborn branch is still reported
     assert snap.local == [] and snap.remote_groups == []
+
+
+def test_merged_into_head_but_ahead_of_upstream_is_not_safe(repo: Path) -> None:
+    _branch_with_commit(repo, "feat/merged-ahead", push=True)
+    _git(repo, "checkout", "-q", "feat/merged-ahead")
+    _git(repo, "commit", "--allow-empty", "-qm", "unpushed")
+    _git(repo, "checkout", "-q", "master")
+    _git(repo, "merge", "-q", "feat/merged-ahead")
+
+    snap = collect_snapshot(repo)
+    b = {b.name: b for b in snap.local}["feat/merged-ahead"]
+    assert b.merged_into_head and b.ahead == 1
+    assert not b.safe_to_delete
+    # and git agrees: -d checks the upstream, not HEAD
+    result = subprocess.run(
+        ["git", "branch", "-d", "feat/merged-ahead"], cwd=repo, capture_output=True
+    )
+    assert result.returncode != 0
