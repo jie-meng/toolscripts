@@ -94,7 +94,11 @@ def _install_hook_file(force: bool) -> Path | None:
         return None
     HOOK_DIR.mkdir(parents=True, exist_ok=True)
     target = HOOK_DIR / HOOK_NAME
-    if force or not target.is_file() or target.read_text(encoding="utf-8") != bundled.read_text(encoding="utf-8"):
+    if (
+        force
+        or not target.is_file()
+        or target.read_text(encoding="utf-8") != bundled.read_text(encoding="utf-8")
+    ):
         shutil.copyfile(bundled, target)
         target.chmod(0o755)
         if force:
@@ -127,6 +131,8 @@ def _install(force: bool = False) -> None:
         bash.setdefault("hooks", []).append({"type": "command", "command": cmd})
         log.success("added hook command to existing PreToolUse/%s entry", MATCHER)
     _write_settings(cfg)
+
+
 def _report_status() -> None:
     if not SETTINGS_PATH.is_file():
         log.warning("settings not found at %s - run codebuddy-setup to install", SETTINGS_PATH)
@@ -136,7 +142,12 @@ def _report_status() -> None:
         if matched and any(_references_hook(e) for e in matched):
             log.success("settings: PreToolUse/%s entry present in %s", MATCHER, SETTINGS_PATH)
         else:
-            log.warning("settings: no PreToolUse/%s entry referencing %s in %s", MATCHER, HOOK_NAME, SETTINGS_PATH)
+            log.warning(
+                "settings: no PreToolUse/%s entry referencing %s in %s",
+                MATCHER,
+                HOOK_NAME,
+                SETTINGS_PATH,
+            )
 
     target = HOOK_DIR / HOOK_NAME
     if not target.is_file():
@@ -146,10 +157,14 @@ def _report_status() -> None:
         if bundled is not None and _sha256(bundled) == _sha256(target):
             log.success("hook file present and matches bundled template (%s)", target)
         else:
-            log.warning("hook file present but DIFFERS from bundled template (yours may be customized)")
+            log.warning(
+                "hook file present but DIFFERS from bundled template (yours may be customized)"
+            )
             log.warning("  bundled: %s, on disk: %s", _sha256(bundled), _sha256(target))
 
-    log.info("why this hook exists + how it behaves: run `docs-pick` -> ai/CODEBUDDY-TMP-CLEANUP-HOOK.md")
+    log.info(
+        "why this hook exists + how it behaves: run `docs-pick` -> ai/CODEBUDDY-TMP-CLEANUP-HOOK.md"
+    )
 
 
 def _remove() -> None:
@@ -164,7 +179,9 @@ def _remove() -> None:
         if not isinstance(entry, dict) or str(entry.get("matcher", "")).lower() != MATCHER.lower():
             kept.append(entry)
             continue
-        hooks = [h for h in entry.get("hooks") or [] if _HOOK_MARKER not in str(h.get("command", ""))]
+        hooks = [
+            h for h in entry.get("hooks") or [] if _HOOK_MARKER not in str(h.get("command", ""))
+        ]
         if len(hooks) != len(entry.get("hooks") or []):
             removed = True
         if hooks:
@@ -193,9 +210,13 @@ def main() -> None:
             "cleanups, so `rm -rf /tmp/...` compound commands stop asking every time."
         ),
     )
-    parser.add_argument("--status", action="store_true", help="check the current installation state")
     parser.add_argument(
-        "--remove", action="store_true", help="remove the PreToolUse entry from settings (keeps the hook file)"
+        "--status", action="store_true", help="check the current installation state"
+    )
+    parser.add_argument(
+        "--remove",
+        action="store_true",
+        help="remove the PreToolUse entry from settings (keeps the hook file)",
     )
     parser.add_argument(
         "--force", action="store_true", help="rewrite the on-disk hook from the bundled template"
