@@ -294,7 +294,9 @@ def main() -> None:
             curve = "qsin"
         else:
             curve = "hsin"
-        fade_start = clip_duration - fade_out
+        # -ss/-to are output options, so afade sees the *source* timeline:
+        # the clip ends at ``end``, not at ``clip_duration``.
+        fade_start = end - fade_out
         cmd += ["-af", f"afade=t=out:st={fade_start:.6f}:d={fade_out:.6f}:curve={curve}"]
         log.info("fade-out: %.3f s (%s curve)", fade_out, curve)
         if needs_transcode and output_path.suffix.lower() == ".ogg":
