@@ -5,20 +5,13 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from toolscripts.core.log_viewer import entry_passes
+
 # iOS log levels (similar to Apple's unified logging system)
 LEVELS = ["Debug", "Info", "Default", "Error", "Fault"]
 
 # Level mapping for filtering (lower index = more verbose)
 _LEVEL_ORDER = {level: i for i, level in enumerate(LEVELS)}
-
-# Colors for different log levels
-_COLORS = {
-    "Debug": 4,  # Blue
-    "Info": 2,  # Green
-    "Default": 6,  # Cyan
-    "Error": 1,  # Red
-    "Fault": 5,  # Magenta
-}
 
 # Patterns for iOS log formats
 # ``log stream --style compact``: a two-column type code (``Db``, ``Df``,
@@ -146,17 +139,10 @@ def passes_filter(
     min_level: str = "Debug",
     filter_text: str = "",
 ) -> bool:
-    """Check if a log entry passes the current filters."""
-    # Check level filter
-    entry_idx = entry.level_index
-    min_idx = _LEVEL_ORDER.get(min_level, 0)
-    if entry_idx < min_idx:
-        return False
-
-    # Check text filter
-    if filter_text:
-        f = filter_text.lower()
-        if f not in entry.process.lower() and f not in entry.message.lower():
-            return False
-
-    return True
+    """Check if a log entry passes the level threshold and process/message filter."""
+    return entry_passes(
+        entry.level_index,
+        _LEVEL_ORDER.get(min_level, 0),
+        filter_text,
+        (entry.process, entry.message),
+    )

@@ -193,10 +193,12 @@ agent discovers it on the reflex pass.
 | Pick zero or more items from a list (curses) | `select_many(title, items, *, preselected=None, disabled=None)` → `list[int] \| None` | `toolscripts.core.ui_curses` |
 | Drill-down browser (group → item + detail pane) | `browse_commands(title, entries, *, detail_provider=...)` | `toolscripts.core.ui_curses` |
 | Browser of runnable actions with a Command/Description/Examples preview, groups and a status footer (handler runs with the TUI suspended) | `action_browser(title, [BrowserAction(name, handler, ...)], status=...)` | `toolscripts.core.ui_actions` |
+| Live log viewer over a child's stdout (level panel, `f` filter, `/` search, freeze/visual select, copy) — the one justified custom curses loop for log streams | `LogViewer(ViewerSpec(title, levels=[LevelSpec(name, key, color)], parse_line, filter_fields), command=[...]).run()` | `toolscripts.core.log_viewer` |
 | Integer prompt with default, re-asks on bad input | `ask_int(q, default=n)` → `int \| None` | `toolscripts.core.prompts` |
 | Running emulator of an AVD / stop it (waits until adb drops it) | `find_emulator_serial(avd)` → `str \| None`, `kill_emulator(serial)` → `bool` | `toolscripts.adb` |
 | Quote args for `adb shell` (device `sh` re-splits them) / encode `input text` (spaces → `%s`) | `shell_quote(arg)`, `input_text_arg(text)` | `toolscripts.adb` |
 | Pid of an app's main process on a device (`pidof`, falls back to `ps -A`/`ps`) | `find_app_pid(serial, package)` → `str \| None` | `toolscripts.adb` |
+| Parse `adb logcat` threadtime/brief lines | `parse_logcat_line(line)` → `LogEntry \| None` (`.level`, `.tag`, `.message`) | `toolscripts.adb.logcat` |
 | Git branch snapshot (local+remote, tracking/gone/merged/worktree) | `collect_snapshot(path=".")` → `BranchSnapshot` | `toolscripts.git_utils.branches` |
 | Exit 1 unless git is installed and cwd is a work tree | `require_git_repo()` | `toolscripts.git_utils` |
 | Read a git config value (`""` when unset) | `config_get(key, *, path=".")` | `toolscripts.git_utils` |
