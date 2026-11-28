@@ -128,9 +128,9 @@ _LLAMA_COMMANDS: list[LlamaCommand] = [
     ),
     LlamaCommand(
         name="Clean orphan cache",
-        description="Scan HuggingFace cache for GGUF files that are no longer "
-        "referenced and reclaim disk space. "
-        "Uses huggingface_hub delete-cache if available.",
+        description="Scan the HuggingFace cache for GGUF revisions that no branch "
+        "or tag references any more (detached snapshots left after re-downloads) "
+        "and delete them to reclaim disk space.",
         examples=[],
         needs_hf=True,
     ),
@@ -283,18 +283,38 @@ def _handle_download_url() -> None:
     if not filename.endswith(".gguf"):
         filename += ".gguf"
 
-    dest_dir = os.environ.get("LLAMA_MODELS_DIR", str(Path.home() / "models" / "llama"))
-    dest = Path(dest_dir) / filename
+    custom = os.environ.get("LLAMA_MODELS_DIR", "").split(":")[0]
+    dest_dir = Path(custom).expanduser() if custom else Path.home() / "models" / "llama"
+    dest = dest_dir / filename
     dest.parent.mkdir(parents=True, exist_ok=True)
 
     print(f"Downloading to {dest} ...")
-    import urllib.request
-
     try:
-        urllib.request.urlretrieve(url, str(dest))
+        _download(url, dest)
         log.success("Downloaded to %s", dest)
+    except KeyboardInterrupt:
+        print()
+        log.warning("Download interrupted; partial file removed.")
     except Exception as exc:
         log.error("Download failed: %s", exc)
+
+
+_DOWNLOAD_TIMEOUT = 30  # seconds without data before giving up (per socket op)
+
+
+def _download(url: str, dest: Path) -> None:
+    """Stream ``url`` into ``dest`` via ``dest.part``; never leave a partial ``dest``."""
+    import shutil
+    import urllib.request
+
+    part = dest.with_name(dest.name + ".part")
+    try:
+        with urllib.request.urlopen(url, timeout=_DOWNLOAD_TIMEOUT) as resp, part.open("wb") as out:
+            shutil.copyfileobj(resp, out, length=1024 * 1024)
+        part.replace(dest)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
 
 
 def _handle_run_chat() -> None:
@@ -504,19 +524,69 @@ def _handle_delete_models() -> None:
     from toolscripts.core.prompts import yes_no
 
     confirmed = yes_no(
-        f"Delete {len(indices)} model(s) ({_human_size(total_size)})? " "This cannot be undone."
+        f"Delete {len(indices)} model(s) (up to {_human_size(total_size)})? "
+        "This cannot be undone."
     )
     if not confirmed:
         print("Cancelled.")
         return
 
+    freed = 0
     for i in indices:
         p = models[i].filepath
         try:
-            p.unlink()
-            log.success("Deleted %s", p)
+            n = _delete_model_file(p)
         except OSError as exc:
             log.error("Failed to delete %s: %s", p, exc)
+            continue
+        freed += n
+        if n:
+            log.success("Deleted %s (%s)", p, _human_size(n / (1024 * 1024)))
+        else:
+            log.success("Deleted %s (blob still used by another revision, nothing freed)", p)
+    print(f"Freed {_human_size(freed / (1024 * 1024))}")
+
+
+def _delete_model_file(path: Path) -> int:
+    """Delete a model file and return the bytes actually freed.
+
+    In the HuggingFace cache, ``snapshots/<rev>/x.gguf`` is a symlink into
+    ``blobs/``; removing only the link frees nothing. The blob is removed too
+    unless another snapshot of the same repo still links to it.
+    """
+    if not path.is_symlink():
+        size = path.stat().st_size
+        path.unlink()
+        return size
+
+    blob = path.resolve()
+    path.unlink()
+    snapshots = blob.parent.parent / "snapshots"
+    if not blob.is_file() or blob.parent.name != "blobs" or not snapshots.is_dir():
+        return 0  # not an HF cache blob: leave whatever the link pointed at alone
+    if any(o.is_symlink() and o.resolve() == blob for o in snapshots.rglob("*")):
+        return 0
+    size = blob.stat().st_size
+    blob.unlink()
+    return size
+
+
+def _orphan_revisions(cache) -> list:
+    """Detached revisions (no branch/tag points at them) of GGUF model repos.
+
+    These are the "orphans" ``huggingface-cli delete-cache`` marks as
+    detached: older snapshots left behind after a repo was re-downloaded.
+    """
+    orphans = []
+    for repo in cache.repos:
+        if repo.repo_type != "model":
+            continue
+        for rev in repo.revisions:
+            if rev.refs:
+                continue
+            if any(f.file_name.endswith(".gguf") for f in rev.files):
+                orphans.append(rev)
+    return orphans
 
 
 def _handle_clean_cache() -> None:
@@ -526,34 +596,30 @@ def _handle_clean_cache() -> None:
         log.error("huggingface_hub not installed; install with: %s", install_hint("llama"))
         return
 
-    print("Scanning HuggingFace cache for unreferenced GGUF files ...")
+    print("Scanning HuggingFace cache for unreferenced GGUF revisions ...")
     try:
         cache = scan_cache_dir()
     except Exception as exc:
         log.error("Failed to scan cache: %s", exc)
         return
 
-    orphan_repos = []
-    for repo in cache.repos:
-        if repo.repo_type == "model" and any(
-            f.file_name.endswith(".gguf") for rev in repo.revisions for f in rev.files
-        ):
-            if repo.no_revisions:
-                orphan_repos.append(repo)
-
-    if not orphan_repos:
+    orphans = _orphan_revisions(cache)
+    if not orphans:
         print("No orphan GGUF cache entries found.")
         return
 
-    total_size = sum(r.size_on_disk for r in orphan_repos) / (1024**3)
-    print(f"Found {len(orphan_repos)} orphan GGUF cache entries ({total_size:.1f} GB).")
+    strategy = cache.delete_revisions(*(rev.commit_hash for rev in orphans))
+    print(
+        f"Found {len(orphans)} detached GGUF revision(s); "
+        f"deleting them frees {strategy.expected_freed_size_str}."
+    )
     from toolscripts.core.prompts import yes_no
 
-    if yes_no("Delete them?"):
-        delete_strategy = cache.delete_revisions(*[r.revisions for r in orphan_repos])
-        print(f"Freed {delete_strategy.freed_size / (1024**3):.1f} GB")
-    else:
+    if not yes_no("Delete them?"):
         print("Cancelled.")
+        return
+    strategy.execute()
+    log.success("Freed %s", strategy.expected_freed_size_str)
 
 
 def _run_interactive_command(cmd: LlamaCommand) -> None:
