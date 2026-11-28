@@ -85,3 +85,18 @@ def choice(
         if 0 <= idx < len(options):
             return idx
         print(colors.colored(f"  out of range (1-{len(options)})", colors.YELLOW))
+
+
+def ask_int(question: str, *, default: int) -> int | None:
+    """Prompt for an integer, re-asking on invalid input.
+
+    Empty input returns ``default``; Ctrl-C / Ctrl-D returns None (cancel).
+    """
+    while True:
+        raw = ask(question, default=str(default), on_cancel=None)
+        if raw is None:
+            return None
+        try:
+            return int(raw)
+        except ValueError:
+            print(colors.colored("  please enter a whole number", colors.YELLOW))

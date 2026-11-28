@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,6 +20,7 @@ from toolscripts.core.log import add_logging_flags, configure_from_args, get_log
 from toolscripts.core.platform import is_linux, is_macos, is_windows
 from toolscripts.core.prompts import yes_no
 from toolscripts.core.shell import capture, run, try_run, which
+from toolscripts.core.ui_actions import BrowserAction, action_browser
 from toolscripts.core.ui_curses import select_many, select_one
 
 from .tools import AI_TOOLS
@@ -711,17 +713,6 @@ _CATEGORY_LABELS = {
 _CATEGORY_ORDER = ["setup", "build", "hooks", "query", "status"]
 
 
-def _display_items() -> list[tuple[str, int | None]]:
-    """Flatten actions into a display list with non-selectable category headers."""
-    items: list[tuple[str, int | None]] = []
-    for cat in _CATEGORY_ORDER:
-        items.append((_CATEGORY_LABELS[cat], None))
-        for i, a in enumerate(_ACTIONS):
-            if a.category == cat:
-                items.append((f"  {a.name}", i))
-    return items
-
-
 def _fmt(s: str) -> str:
     """Interpolate ``{project}``, ``{graph_json}``, ``{graph_html}`` with resolved paths."""
     return (
@@ -732,29 +723,6 @@ def _fmt(s: str) -> str:
 
 
 # ── text wrapping ───────────────────────────────────────────────────────
-
-
-def _wrap(text: str, width: int) -> list[str]:
-    if width <= 0:
-        return []
-    out: list[str] = []
-    for raw_line in text.splitlines():
-        if not raw_line.strip():
-            out.append("")
-            continue
-        line = raw_line.rstrip()
-        while len(line) > width:
-            cut = line.rfind(" ", 0, width)
-            if cut <= 0:
-                cut = width
-            out.append(line[:cut])
-            line = line[cut:].lstrip()
-        if line:
-            out.append(line)
-    return out
-
-
-# ── interactive handlers ────────────────────────────────────────────────
 
 
 def _register_cline() -> None:
@@ -1060,219 +1028,84 @@ def _handle_register() -> None:
             _install_one(plat)
 
 
+_HANDLERS: dict[str, Callable[[], object]] = {
+    "install": _install_graphify,
+    "register": _handle_register,
+    "gitignore_policy": _handle_gitignore_policy,
+    "hook_install": lambda: run(["graphify", "hook", "install"], cwd=PROJECT_ROOT),
+    "hook_uninstall": lambda: run(["graphify", "hook", "uninstall"], cwd=PROJECT_ROOT),
+    "hook_status": lambda: run(["graphify", "hook", "status"], cwd=PROJECT_ROOT),
+    "build_code_only": lambda: run(["graphify", "extract", str(PROJECT_ROOT), "--code-only"]),
+    "build_full": lambda: run(["graphify", "extract", str(PROJECT_ROOT)]),
+    "update": lambda: run(["graphify", "update", str(PROJECT_ROOT)]),
+    "watch": lambda: run(["graphify", "watch", str(PROJECT_ROOT)]),
+    "cluster_only": lambda: run(["graphify", "cluster-only", str(PROJECT_ROOT)]),
+    "label": lambda: run(["graphify", "label", str(PROJECT_ROOT)]),
+    "query": _handle_query,
+    "path": _handle_path,
+    "explain": _handle_explain,
+    "open_html": _handle_open_html,
+    "serve_mcp": _handle_serve_mcp,
+    "status": _handle_status,
+    "benchmark": lambda: run(["graphify", "benchmark", str(_graph_json_path())]),
+    "uninstall": lambda: run(["graphify", "uninstall"]),
+}
+
+# The CLI probe runs a subprocess; cache it so redrawing the footer on every
+# keystroke stays fast, and refresh it after each action.
+_cli_state: dict[str, object] = {}
+
+
+def _refresh_cli_state() -> None:
+    _cli_state["version"] = _graphify_version()
+    _cli_state["installed"] = _graphify_installed()
+
+
 def _run_action(action: Action) -> None:
-    h = action.handler
-    if h == "install":
-        _install_graphify()
-    elif h == "register":
-        _handle_register()
-    elif h == "gitignore_policy":
-        _handle_gitignore_policy()
-    elif h == "hook_install":
-        run(["graphify", "hook", "install"], cwd=PROJECT_ROOT)
-    elif h == "hook_uninstall":
-        run(["graphify", "hook", "uninstall"], cwd=PROJECT_ROOT)
-    elif h == "hook_status":
-        run(["graphify", "hook", "status"], cwd=PROJECT_ROOT)
-    elif h == "build_code_only":
-        run(["graphify", "extract", str(PROJECT_ROOT), "--code-only"])
-    elif h == "build_full":
-        run(["graphify", "extract", str(PROJECT_ROOT)])
-    elif h == "update":
-        run(["graphify", "update", str(PROJECT_ROOT)])
-    elif h == "watch":
-        run(["graphify", "watch", str(PROJECT_ROOT)])
-    elif h == "cluster_only":
-        run(["graphify", "cluster-only", str(PROJECT_ROOT)])
-    elif h == "label":
-        run(["graphify", "label", str(PROJECT_ROOT)])
-    elif h == "query":
-        _handle_query()
-    elif h == "path":
-        _handle_path()
-    elif h == "explain":
-        _handle_explain()
-    elif h == "open_html":
-        _handle_open_html()
-    elif h == "serve_mcp":
-        _handle_serve_mcp()
-    elif h == "status":
-        _handle_status()
-    elif h == "benchmark":
-        run(["graphify", "benchmark", str(_graph_json_path())])
-    elif h == "uninstall":
-        run(["graphify", "uninstall"])
-
-
-# ── curses browser ──────────────────────────────────────────────────────
-
-
-def _ensure_curses() -> None:
+    if action.needs_graphify and not _graphify_installed():
+        print("graphify CLI not found. Install it first via the Setup section.")
+        return
+    if action.needs_graph and not _graph_json_path().is_file():
+        print(f"No graph found at {_graph_json_path()}. Build one first.")
+        return
     try:
-        import curses  # noqa: F401
-    except ImportError:
-        if sys.platform == "win32":
-            log.error("curses not available on Windows; install: pip install windows-curses")
-        else:
-            log.error("curses not available on this Python build.")
-        sys.exit(1)
+        _HANDLERS[action.handler]()
+    finally:
+        _refresh_cli_state()
 
 
-def _run_curses(stdscr) -> None:
-    import curses
+def _status(browser_action: BrowserAction) -> str:
+    parts: list[str] = []
+    if _cli_state.get("version"):
+        parts.append(f"[{_cli_state['version']}]")
+    parts.append("[cli: V]" if _cli_state.get("installed") else "[cli: X]")
+    action = _ACTION_BY_NAME.get(browser_action.name)
+    if action is not None and action.needs_graph:
+        parts.append("[graph: V]" if _graph_json_path().is_file() else "[graph: X]")
+    if _is_project():
+        parts.append("[project]")
+    if Path.cwd() != PROJECT_ROOT:
+        parts.append(str(PROJECT_ROOT))
+    return "  ".join(parts)
 
-    curses.curs_set(0)
-    curses.use_default_colors()
-    curses.init_pair(1, curses.COLOR_CYAN, -1)
-    curses.init_pair(2, curses.COLOR_GREEN, -1)
-    curses.init_pair(3, curses.COLOR_YELLOW, -1)
-    curses.init_pair(4, curses.COLOR_WHITE, -1)
-    curses.init_pair(5, curses.COLOR_MAGENTA, -1)
 
-    def cp(n: int) -> int:
-        return curses.color_pair(n)
+_ACTION_BY_NAME: dict[str, Action] = {a.name: a for a in _ACTIONS}
 
-    items = _display_items()
-    selectable = [i for i, (_, aidx) in enumerate(items) if aidx is not None]
-    cursor_pos = 0
-    top = 0
 
-    # Cache CLI status — re-running the version subprocess on every keystroke
-    # (the old behavior) made up/down navigation feel laggy.
-    cli_state = {"version": _graphify_version(), "installed": _graphify_installed()}
-
-    while True:
-        stdscr.clear()
-        height, width = stdscr.getmaxyx()
-
-        if height < 16 or width < 60:
-            stdscr.addstr(0, 0, "Terminal too small. Minimum: 60x16")
-            stdscr.refresh()
-            stdscr.getch()
-            return
-
-        preview_top = height - 13
-        list_height = max(5, preview_top - 4)
-
-        # title
-        title = " graphifycmd - graphify command browser "
-        stdscr.addstr(0, 0, title.center(width, " "), cp(1) | curses.A_BOLD)
-        hint = "j/k: move  |  gg/G: top/bottom  |  Enter: execute  |  q: quit"
-        stdscr.addstr(1, 0, hint[:width], cp(3))
-        stdscr.hline(2, 0, curses.ACS_HLINE, width)
-
-        current_display_idx = selectable[cursor_pos]
-        current_action_idx = items[current_display_idx][1]
-        action = _ACTIONS[current_action_idx]
-
-        # scrolling
-        visible_count = list_height
-        if current_display_idx < top:
-            top = current_display_idx
-        elif current_display_idx >= top + visible_count:
-            top = current_display_idx - visible_count + 1
-        top = max(0, min(top, len(items) - visible_count))
-
-        # render list with category headers
-        for i in range(visible_count):
-            idx = top + i
-            if idx >= len(items):
-                break
-            text, act_idx = items[idx]
-            is_selected = idx == current_display_idx
-
-            if act_idx is None:
-                with contextlib.suppress(curses.error):
-                    stdscr.addstr(3 + i, 0, text[: width - 1], cp(5) | curses.A_BOLD)
-            else:
-                marker = ">" if is_selected else " "
-                attr = curses.A_REVERSE if is_selected else 0
-                color = cp(2) if is_selected else cp(4)
-                with contextlib.suppress(curses.error):
-                    stdscr.addstr(3 + i, 0, f" {marker} {text}"[: width - 1], attr | color)
-
-        # preview pane
-        stdscr.hline(preview_top - 1, 0, curses.ACS_HLINE, width)
-
-        with contextlib.suppress(curses.error):
-            stdscr.addstr(preview_top, 2, "Command:", cp(5) | curses.A_BOLD)
-            cmd_text = _fmt(action.command)
-            stdscr.addstr(preview_top + 1, 4, cmd_text[: width - 4], cp(2))
-
-        desc_lines = _wrap(action.description, width - 8)
-        with contextlib.suppress(curses.error):
-            stdscr.addstr(preview_top + 3, 2, "Description:", cp(5) | curses.A_BOLD)
-            for li, line in enumerate(desc_lines[:5]):
-                stdscr.addstr(preview_top + 4 + li, 4, line[: width - 4], cp(4))
-
-        sample_start = preview_top + 4 + min(len(desc_lines), 5) + 1
-        if action.samples:
-            with contextlib.suppress(curses.error):
-                stdscr.addstr(sample_start, 2, "Examples:", cp(5) | curses.A_BOLD)
-            for li, ex in enumerate(action.samples[:3]):
-                with contextlib.suppress(curses.error):
-                    stdscr.addstr(sample_start + 1 + li, 4, f"  $ {_fmt(ex)}"[: width - 4], cp(1))
-
-        # status line
-        status_parts = [f"  {cursor_pos + 1}/{len(selectable)}"]
-        ver = cli_state["version"]
-        if ver:
-            status_parts.append(f"[{ver}]")
-        if cli_state["installed"]:
-            status_parts.append("[cli: V]")
-        else:
-            status_parts.append("[cli: X]")
-        if action.needs_graph:
-            status_parts.append("[graph: V]" if _graph_json_path().is_file() else "[graph: X]")
-        if _is_project():
-            status_parts.append("[project]")
-        # show project root if not cwd
-        if Path.cwd() != PROJECT_ROOT:
-            status_parts.append(str(PROJECT_ROOT))
-        with contextlib.suppress(curses.error):
-            stdscr.addstr(height - 1, 0, "  ".join(status_parts)[: width - 1], cp(3))
-
-        stdscr.refresh()
-        key = stdscr.getch()
-
-        if key in (curses.KEY_UP, ord("k")):
-            cursor_pos = max(0, cursor_pos - 1)
-        elif key in (curses.KEY_DOWN, ord("j")):
-            cursor_pos = min(len(selectable) - 1, cursor_pos + 1)
-        elif key == ord("g"):
-            k2 = stdscr.getch()
-            if k2 == ord("g"):
-                cursor_pos = 0
-        elif key == ord("G"):
-            cursor_pos = len(selectable) - 1
-        elif key in (curses.KEY_ENTER, 10, 13):
-            curses.endwin()
-            sel_action = _ACTIONS[current_action_idx]
-            if sel_action.needs_graphify and not _graphify_installed():
-                print("graphify CLI not found. Install it first via the Setup section.")
-            elif sel_action.needs_graph and not _graph_json_path().is_file():
-                print(f"No graph found at {_graph_json_path()}. Build one first.")
-            else:
-                try:
-                    _run_action(sel_action)
-                except Exception as exc:
-                    print(f"Error: {exc}")
-                cli_state["version"] = _graphify_version()
-                cli_state["installed"] = _graphify_installed()
-            input("\nPress Enter to return...")
-            curses.noecho()
-            curses.cbreak()
-            stdscr.keypad(True)
-            curses.use_default_colors()
-            curses.init_pair(1, curses.COLOR_CYAN, -1)
-            curses.init_pair(2, curses.COLOR_GREEN, -1)
-            curses.init_pair(3, curses.COLOR_YELLOW, -1)
-            curses.init_pair(4, curses.COLOR_WHITE, -1)
-            curses.init_pair(5, curses.COLOR_MAGENTA, -1)
-            stdscr.clearok(True)
-            stdscr.refresh()
-        elif key in (ord("q"), 27):
-            break
+def browser_actions() -> list[BrowserAction]:
+    """Actions in category order; command/examples interpolated with PROJECT_ROOT."""
+    ordered = [a for cat in _CATEGORY_ORDER for a in _ACTIONS if a.category == cat]
+    return [
+        BrowserAction(
+            name=a.name,
+            handler=lambda a=a: _run_action(a),
+            command=_fmt(a.command),
+            description=a.description,
+            examples=[_fmt(x) for x in a.samples],
+            group=_CATEGORY_LABELS[a.category],
+        )
+        for a in ordered
+    ]
 
 
 def main() -> None:
@@ -1360,13 +1193,13 @@ def main() -> None:
         _install_one(plat)
         return
 
-    _ensure_curses()
-    import curses
-
-    def run(stdscr):
-        _run_curses(stdscr)
-
-    curses.wrapper(run)
+    _refresh_cli_state()
+    action_browser(
+        "graphifycmd - graphify command browser",
+        browser_actions(),
+        status=_status,
+        return_prompt="Press Enter to return...",
+    )
 
 
 if __name__ == "__main__":

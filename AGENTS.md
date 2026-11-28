@@ -282,6 +282,7 @@ hand-written numbered prompt. This keeps every command's picker consistent
 | Pick exactly one item | `select_one(title, items, *, default_index=None)` | `int` index or `None` (cancel) |
 | Pick zero or more items | `select_many(title, items, *, preselected=None, disabled=None)` | `list[int]` indices or `None` (cancel) |
 | Drill into a tree (group → item) and view detail | `browse_commands(title, entries, *, detail_provider=...)` | `BrowseEntry` or `None` (cancel) |
+| Browse runnable actions with a preview pane, run one, come back | `core.ui_actions.action_browser(title, actions, *, status=None)` | `None` (runs until `q`) |
 
 Examples in the codebase:
 
@@ -302,8 +303,6 @@ behavior the helpers don't model:
 
 - live-updating rows from a background worker (e.g. `npm-tools` fetching
   latest versions for each globally-installed package);
-- running external commands without leaving the picker (e.g. `npm-tools`
-  invoking `npm install`/`uninstall` and returning to the menu);
 - non-list layouts (multi-pane, tabular columns, persistent status bars).
 
 If you write one, document it as such in the module docstring. Do **not**

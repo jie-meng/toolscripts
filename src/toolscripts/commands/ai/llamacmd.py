@@ -8,15 +8,17 @@ Optional: ``huggingface_hub`` for downloading models from HuggingFace
 from __future__ import annotations
 
 import argparse
-import contextlib
 import os
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.optional import install_hint
+from toolscripts.core.prompts import ask, ask_int
 from toolscripts.core.shell import CommandNotFoundError, require, run
+from toolscripts.core.ui_actions import BrowserAction, action_browser
 
 log = get_logger(__name__)
 
@@ -221,11 +223,7 @@ def _handle_search_download() -> None:
     if api is None:
         return
 
-    try:
-        raw = input("Search keyword (e.g. 'qwen2.5 1.5b', 'llama3 8b'): ").strip()
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return
+    raw = ask("Search keyword (e.g. 'qwen2.5 1.5b', 'llama3 8b')", on_cancel=None) or ""
     if not raw:
         print("Cancelled.")
         return
@@ -270,11 +268,7 @@ def _handle_search_download() -> None:
 
 
 def _handle_download_url() -> None:
-    try:
-        url = input("GGUF download URL: ").strip()
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return
+    url = ask("GGUF download URL", on_cancel=None) or ""
     if not url:
         print("Cancelled.")
         return
@@ -333,49 +327,27 @@ def _handle_run_chat() -> None:
 
     model = models[idx]
     ctx_size = 2048
-    try:
-        raw = input(f"Context size [{ctx_size}]: ").strip()
-        if raw:
-            ctx_size = int(raw)
-    except (EOFError, KeyboardInterrupt):
-        print()
+    ctx_size = ask_int("Context size", default=ctx_size)
+    if ctx_size is None:
         return
-    except ValueError:
-        print("Invalid number, using default.")
     run(["llama-cli", "-m", str(model.filepath), "-c", str(ctx_size), "-cnv"])
 
 
 def _handle_run_chat_hf() -> None:
-    try:
-        repo = input("HF repo (e.g. ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF): ").strip()
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return
+    repo = ask("HF repo (e.g. ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF)", on_cancel=None) or ""
     if not repo:
         print("Cancelled.")
         return
 
     ctx_size = 2048
-    try:
-        raw = input(f"Context size [{ctx_size}]: ").strip()
-        if raw:
-            ctx_size = int(raw)
-    except (EOFError, KeyboardInterrupt):
-        print()
+    ctx_size = ask_int("Context size", default=ctx_size)
+    if ctx_size is None:
         return
-    except ValueError:
-        print("Invalid number, using default.")
 
     ngl = 99
-    try:
-        raw = input(f"GPU layers (-ngl) [{ngl}]: ").strip()
-        if raw:
-            ngl = int(raw)
-    except (EOFError, KeyboardInterrupt):
-        print()
+    ngl = ask_int("GPU layers (-ngl)", default=ngl)
+    if ngl is None:
         return
-    except ValueError:
-        print("Invalid number, using default.")
 
     run(["llama-cli", "-hf", repo, "-c", str(ctx_size), "-ngl", str(ngl), "-cnv"])
 
@@ -394,11 +366,7 @@ def _handle_quick_prompt() -> None:
         print("Cancelled.")
         return
 
-    try:
-        prompt = input("Prompt: ").strip()
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return
+    prompt = ask("Prompt", on_cancel=None) or ""
     if not prompt:
         print("Cancelled.")
         return
@@ -433,15 +401,11 @@ def _handle_start_server() -> None:
 
     host = "127.0.0.1"
     port = 8080
-    try:
-        raw = input(f"Host [{host}]: ").strip()
-        if raw:
-            host = raw
-        raw = input(f"Port [{port}]: ").strip()
-        if raw:
-            port = int(raw)
-    except (EOFError, KeyboardInterrupt):
-        print()
+    host = ask("Host", default=host, on_cancel=None)
+    if host is None:
+        return
+    port = ask_int("Port", default=port)
+    if port is None:
         return
 
     print(f"Starting server at http://{host}:{port} ...")
@@ -460,29 +424,19 @@ def _handle_start_server() -> None:
 
 
 def _handle_start_server_hf() -> None:
-    try:
-        repo = input("HF repo (e.g. ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF): ").strip()
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return
+    repo = ask("HF repo (e.g. ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF)", on_cancel=None) or ""
     if not repo:
         print("Cancelled.")
         return
 
     port = 8012
     ngl = 99
-    try:
-        raw = input(f"Port [{port}]: ").strip()
-        if raw:
-            port = int(raw)
-        raw = input(f"GPU layers (-ngl) [{ngl}]: ").strip()
-        if raw:
-            ngl = int(raw)
-    except (EOFError, KeyboardInterrupt):
-        print()
+    port = ask_int("Port", default=port)
+    if port is None:
         return
-    except ValueError:
-        print("Invalid number, using default.")
+    ngl = ask_int("GPU layers (-ngl)", default=ngl)
+    if ngl is None:
+        return
 
     print(f"Starting server at http://localhost:{port} ...")
     print("Press Ctrl+C to stop.\n")
@@ -633,175 +587,35 @@ def _run_interactive_command(cmd: LlamaCommand) -> None:
             )
             return
 
-    if cmd.name == "List local models":
-        _handle_list_models()
-    elif cmd.name == "Search & Download (HuggingFace)":
-        _handle_search_download()
-    elif cmd.name == "Download from URL":
-        _handle_download_url()
-    elif cmd.name == "Run chat":
-        _handle_run_chat()
-    elif cmd.name == "Run chat (from HF)":
-        _handle_run_chat_hf()
-    elif cmd.name == "Quick prompt":
-        _handle_quick_prompt()
-    elif cmd.name == "Start server":
-        _handle_start_server()
-    elif cmd.name == "Start server (from HF)":
-        _handle_start_server_hf()
-    elif cmd.name == "Model info":
-        _handle_model_info()
-    elif cmd.name == "Delete model(s)":
-        _handle_delete_models()
-    elif cmd.name == "Clean orphan cache":
-        _handle_clean_cache()
+    _HANDLERS[cmd.name]()
 
 
-def _ensure_curses() -> None:
-    try:
-        import curses  # noqa: F401
-    except ImportError:
-        from toolscripts.core.log import get_logger
-
-        log_ = get_logger(__name__)
-        if sys.platform == "win32":
-            log_.error("curses not available on Windows. Install with: pip install windows-curses")
-        else:
-            log_.error("curses module not available on this Python build.")
-        sys.exit(1)
-
-
-def _run_curses(stdscr) -> None:
-    import curses
-
-    def _init_colors() -> None:
-        curses.curs_set(0)
-        curses.use_default_colors()
-        curses.init_pair(1, curses.COLOR_CYAN, -1)
-        curses.init_pair(2, curses.COLOR_GREEN, -1)
-        curses.init_pair(3, curses.COLOR_YELLOW, -1)
-        curses.init_pair(4, curses.COLOR_WHITE, -1)
-        curses.init_pair(5, curses.COLOR_MAGENTA, -1)
-        curses.init_pair(6, curses.COLOR_RED, -1)
-
-    _init_colors()
-
-    def cp(n: int) -> int:
-        return curses.color_pair(n)
-
-    commands = _LLAMA_COMMANDS
-    cursor = 0
-    top = 0
-
-    while True:
-        stdscr.clear()
-        height, width = stdscr.getmaxyx()
-
-        preview_top = height - 13
-        list_height = max(1, preview_top - 4)
-
-        title = " llamacmd - llama.cpp model manager "
-        stdscr.addstr(0, 0, title.center(width, " "), cp(1) | curses.A_BOLD)
-        hint = "j/k or arrows: move  |  gg/G top/bottom  |  Enter: execute  |  q: quit"
-        stdscr.addstr(1, 0, hint[:width], cp(3))
-        stdscr.hline(2, 0, curses.ACS_HLINE, width)
-
-        cmd = commands[cursor]
-
-        visible_count = list_height
-        if cursor < top:
-            top = cursor
-        elif cursor >= top + visible_count:
-            top = cursor - visible_count + 1
-        top = max(0, min(top, len(commands) - visible_count))
-
-        for i in range(visible_count):
-            idx = top + i
-            if idx >= len(commands):
-                break
-            c = commands[idx]
-            is_selected = idx == cursor
-            marker = ">" if is_selected else " "
-            attr = curses.A_REVERSE if is_selected else 0
-            color = cp(2) if is_selected else cp(4)
-
-            name_text = f" {marker}  {c.name}"
-            if c.needs_hf:
-                name_text += "  [req: huggingface_hub]"
-            with contextlib.suppress(curses.error):
-                stdscr.addstr(3 + i, 0, name_text[: width - 1], attr | color)
-
-        stdscr.hline(preview_top - 1, 0, curses.ACS_HLINE, width)
-
-        with contextlib.suppress(curses.error):
-            stdscr.addstr(preview_top, 2, "Description:", cp(5) | curses.A_BOLD)
-
-        desc_lines = _wrap(cmd.description, width - 4)
-        with contextlib.suppress(curses.error):
-            for li, line in enumerate(desc_lines[:3]):
-                stdscr.addstr(preview_top + 1 + li, 4, line[: width - 4], cp(4))
-
-        offset = preview_top + 1 + len(desc_lines[:3]) + 1
-        if cmd.examples:
-            with contextlib.suppress(curses.error):
-                stdscr.addstr(offset, 2, "Examples:", cp(5) | curses.A_BOLD)
-            for li, ex in enumerate(cmd.examples[:3]):
-                line = f"  $ {ex}"
-                with contextlib.suppress(curses.error):
-                    stdscr.addstr(offset + 1 + li, 4, line[: width - 4], cp(1))
-
-        status = f"  {cursor + 1}/{len(commands)}"
-        with contextlib.suppress(curses.error):
-            stdscr.addstr(height - 1, 0, status[: width - 1], cp(3))
-
-        stdscr.refresh()
-        key = stdscr.getch()
-
-        if key in (curses.KEY_UP, ord("k")):
-            cursor = max(0, cursor - 1)
-        elif key in (curses.KEY_DOWN, ord("j")):
-            cursor = min(len(commands) - 1, cursor + 1)
-        elif key == ord("g"):
-            key2 = stdscr.getch()
-            if key2 == ord("g"):
-                cursor = 0
-        elif key == ord("G"):
-            cursor = len(commands) - 1
-        elif key in (curses.KEY_ENTER, 10, 13):
-            curses.endwin()
-            try:
-                _run_interactive_command(commands[cursor])
-            except Exception as exc:
-                print(f"Error: {exc}")
-            input("\nPress Enter to return to the browser...")
-            curses.noecho()
-            curses.cbreak()
-            stdscr.keypad(True)
-            _init_colors()
-            stdscr.clearok(True)
-            stdscr.refresh()
-        elif key in (ord("q"), 27):
-            break
+# tests/test_llamacmd.py checks every _LLAMA_COMMANDS entry has a handler.
+_HANDLERS: dict[str, Callable[[], None]] = {
+    "List local models": _handle_list_models,
+    "Search & Download (HuggingFace)": _handle_search_download,
+    "Download from URL": _handle_download_url,
+    "Run chat": _handle_run_chat,
+    "Run chat (from HF)": _handle_run_chat_hf,
+    "Quick prompt": _handle_quick_prompt,
+    "Start server": _handle_start_server,
+    "Start server (from HF)": _handle_start_server_hf,
+    "Model info": _handle_model_info,
+    "Delete model(s)": _handle_delete_models,
+    "Clean orphan cache": _handle_clean_cache,
+}
 
 
-def _wrap(text: str, width: int) -> list[str]:
-    if width <= 0:
-        return []
-    out: list[str] = []
-    for raw_line in text.splitlines():
-        if not raw_line.strip():
-            out.append("")
-            continue
-        line = raw_line.rstrip()
-        while len(line) > width:
-            cut = line.rfind(" ", 0, width)
-            if cut <= 0:
-                cut = width
-            out.append(line[:cut])
-            line = line[cut:].lstrip()
-        if line:
-            out.append(line)
-    return out
+def browser_actions() -> list[BrowserAction]:
+    return [
+        BrowserAction(
+            name=c.name,
+            handler=lambda c=c: _run_interactive_command(c),
+            description=c.description,
+            examples=c.examples,
+        )
+        for c in _LLAMA_COMMANDS
+    ]
 
 
 def main() -> None:
@@ -820,10 +634,7 @@ def main() -> None:
         log.warning("install llama.cpp: brew install llama.cpp")
         sys.exit(1)
 
-    _ensure_curses()
-    import curses
-
-    curses.wrapper(_run_curses)
+    action_browser("llamacmd - llama.cpp model manager", browser_actions())
 
 
 if __name__ == "__main__":

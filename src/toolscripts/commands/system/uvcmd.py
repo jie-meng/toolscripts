@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import argparse
-import contextlib
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.platform import is_windows
+from toolscripts.core.prompts import ask
 from toolscripts.core.shell import CommandNotFoundError, require, run
+from toolscripts.core.ui_actions import BrowserAction, action_browser
 
 log = get_logger(__name__)
 
@@ -499,50 +501,14 @@ def _run_interactive_command(cmd: UvCommand) -> None:
         )
         return
 
-    if cmd.name == "Create venv":
-        _handle_venv_create()
-        return
-
-    if cmd.name == "Python install":
-        _handle_python_install()
-        return
-
-    if cmd.name == "Python uninstall":
-        _handle_python_uninstall()
-        return
-
-    if cmd.name == "Python set default":
-        _handle_set_default()
-        return
-
-    if cmd.name == "Pip install (to default)":
-        _handle_pip_install_default()
-        return
-
-    if cmd.name == "Add dependency":
-        _handle_add_dependency()
-        return
-
-    if cmd.name == "Remove dependency":
-        _handle_remove_dependency()
-        return
-
-    if cmd.name == "Python pin":
-        _handle_python_pin()
-        return
-
-    if cmd.name == "Sync / install":
-        _handle_sync()
+    special = _SPECIAL_HANDLERS.get(cmd.name)
+    if special is not None:
+        special()
         return
 
     args: list[str] = []
     if cmd.needs_args:
-        prompt = "Enter argument (package name, path, etc.): "
-        try:
-            raw = input(prompt).strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
-            return
+        raw = ask("Enter argument (package name, path, etc.)", on_cancel=None)
         if not raw:
             print("Cancelled.")
             return
@@ -624,13 +590,10 @@ def _handle_venv_create() -> None:
     selected = versions[idx]
 
     venv_name = ".venv"
-    try:
-        venv_raw = input(f"venv directory [{venv_name}]: ").strip()
-        if venv_raw:
-            venv_name = venv_raw
-    except (EOFError, KeyboardInterrupt):
-        print()
+    venv_raw = ask("venv directory", default=venv_name, on_cancel=None)
+    if venv_raw is None:
         return
+    venv_name = venv_raw
 
     # Extract bare version string (e.g. cpython-3.13.3-macos-aarch64-none -> 3.13.3)
     parts = selected.split("-")
@@ -700,10 +663,8 @@ def _handle_pip_install_default() -> None:
         print(f"Failed to resolve default Python symlink: {exc}")
         return
 
-    try:
-        raw = input("Package name (e.g. requests, 'fastapi>=0.100'): ").strip()
-    except (EOFError, KeyboardInterrupt):
-        print()
+    raw = ask("Package name (e.g. requests, 'fastapi>=0.100')", on_cancel=None)
+    if raw is None:
         return
     if not raw:
         print("Cancelled.")
@@ -736,10 +697,8 @@ def _handle_python_uninstall() -> None:
 def _handle_add_dependency() -> None:
     from toolscripts.core.ui_curses import select_one
 
-    try:
-        raw = input("Package name (e.g. requests, 'fastapi>=0.100'): ").strip()
-    except (EOFError, KeyboardInterrupt):
-        print()
+    raw = ask("Package name (e.g. requests, 'fastapi>=0.100')", on_cancel=None)
+    if raw is None:
         return
     if not raw:
         print("Cancelled.")
@@ -762,10 +721,8 @@ def _handle_add_dependency() -> None:
     elif choice == 1:
         run(["uv", "add", "--dev", *raw.split()])
     else:
-        try:
-            group = input("Optional group name (e.g. viz, docs): ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
+        group = ask("Optional group name (e.g. viz, docs)", on_cancel=None)
+        if group is None:
             return
         if not group:
             print("Cancelled.")
@@ -776,10 +733,8 @@ def _handle_add_dependency() -> None:
 def _handle_remove_dependency() -> None:
     from toolscripts.core.ui_curses import select_one
 
-    try:
-        raw = input("Package name to remove: ").strip()
-    except (EOFError, KeyboardInterrupt):
-        print()
+    raw = ask("Package name to remove", on_cancel=None)
+    if raw is None:
         return
     if not raw:
         print("Cancelled.")
@@ -823,163 +778,36 @@ def _handle_sync() -> None:
         run(["uv", "sync", "--all-extras", "--all-groups"])
 
 
-def _ensure_curses() -> None:
-    try:
-        import curses  # noqa: F401
-
-        return
-    except ImportError:
-        from toolscripts.core.log import get_logger
-
-        log = get_logger(__name__)
-        if sys.platform == "win32":
-            log.error("curses not available on Windows. Install with: pip install windows-curses")
-        else:
-            log.error("curses module not available on this Python build.")
-        sys.exit(1)
-
-
-def _run_curses(stdscr) -> None:
-    import curses
-
-    def _init_colors() -> None:
-        curses.curs_set(0)
-        curses.use_default_colors()
-        curses.init_pair(1, curses.COLOR_CYAN, -1)
-        curses.init_pair(2, curses.COLOR_GREEN, -1)
-        curses.init_pair(3, curses.COLOR_YELLOW, -1)
-        curses.init_pair(4, curses.COLOR_WHITE, -1)
-        curses.init_pair(5, curses.COLOR_MAGENTA, -1)
-        curses.init_pair(6, curses.COLOR_RED, -1)
-
-    _init_colors()
-
-    def cp(n: int) -> int:
-        return curses.color_pair(n)
-
-    commands = _UV_COMMANDS
-    cursor = 0
-    top = 0
-
-    while True:
-        stdscr.clear()
-        height, width = stdscr.getmaxyx()
-
-        preview_top = height - 13
-        list_height = max(1, preview_top - 4)
-
-        title = " uvcmd - uv command browser "
-        stdscr.addstr(0, 0, title.center(width, " "), cp(1) | curses.A_BOLD)
-        hint = "j/k or arrows: move  |  gg/G top/bottom  |  Enter: execute  |  q: quit"
-        stdscr.addstr(1, 0, hint[:width], cp(3))
-        stdscr.hline(2, 0, curses.ACS_HLINE, width)
-
-        cmd = commands[cursor]
-
-        visible_count = list_height
-        if cursor < top:
-            top = cursor
-        elif cursor >= top + visible_count:
-            top = cursor - visible_count + 1
-        top = max(0, min(top, len(commands) - visible_count))
-
-        for i in range(visible_count):
-            idx = top + i
-            if idx >= len(commands):
-                break
-            c = commands[idx]
-            is_selected = idx == cursor
-            marker = "▶" if is_selected else " "
-            attr = curses.A_REVERSE if is_selected else 0
-            color = cp(2) if is_selected else cp(4)
-
-            name_text = f" {marker}  {c.name}"
-            with contextlib.suppress(curses.error):
-                stdscr.addstr(3 + i, 0, name_text[: width - 1], attr | color)
-
-        stdscr.hline(preview_top - 1, 0, curses.ACS_HLINE, width)
-
-        try:
-            stdscr.addstr(preview_top, 2, "Command:", cp(5) | curses.A_BOLD)
-            stdscr.addstr(preview_top + 1, 4, cmd.command[: width - 4], cp(2))
-        except curses.error:
-            pass
-
-        desc_lines = _wrap(cmd.description, width - 4)
-        try:
-            stdscr.addstr(preview_top + 3, 2, "Description:", cp(5) | curses.A_BOLD)
-            for li, line in enumerate(desc_lines[:3]):
-                stdscr.addstr(preview_top + 4 + li, 4, line[: width - 4], cp(4))
-        except curses.error:
-            pass
-
-        offset = preview_top + 4 + len(desc_lines[:3]) + 1
-        with contextlib.suppress(curses.error):
-            stdscr.addstr(offset, 2, "Examples:", cp(5) | curses.A_BOLD)
-        for li, ex in enumerate(cmd.examples[:3]):
-            line = f"  $ {ex}"
-            with contextlib.suppress(curses.error):
-                stdscr.addstr(offset + 1 + li, 4, line[: width - 4], cp(1))
-
-        status = f"  {cursor + 1}/{len(commands)}"
-        if _is_project():
-            status += "  [project detected]"
-        else:
-            status += "  [no project]"
-        with contextlib.suppress(curses.error):
-            stdscr.addstr(height - 1, 0, status[: width - 1], cp(3))
-
-        stdscr.refresh()
-        key = stdscr.getch()
-
-        if key in (curses.KEY_UP, ord("k")):
-            cursor = max(0, cursor - 1)
-        elif key in (curses.KEY_DOWN, ord("j")):
-            cursor = min(len(commands) - 1, cursor + 1)
-        elif key == ord("g"):
-            key2 = stdscr.getch()
-            if key2 == ord("g"):
-                cursor = 0
-        elif key == ord("G"):
-            cursor = len(commands) - 1
-        elif key in (curses.KEY_ENTER, 10, 13):
-            curses.endwin()
-            try:
-                _run_interactive_command(commands[cursor])
-            except Exception as exc:
-                print(f"Error: {exc}")
-            input("\nPress Enter to return to the browser...")
-            # re-apply curses settings: the inner curses.wrapper() (used by
-            # select_one/select_many) calls initscr() which overwrites the
-            # saved prog mode, so reset_prog_mode() alone is insufficient.
-            curses.noecho()
-            curses.cbreak()
-            stdscr.keypad(True)
-            _init_colors()
-            stdscr.clearok(True)
-            stdscr.refresh()
-        elif key in (ord("q"), 27):
-            break
+# Commands whose name maps to a custom interactive flow instead of a plain
+# ``uv <base_args>`` run. tests/test_uvcmd.py checks every key is a real entry.
+_SPECIAL_HANDLERS: dict[str, Callable[[], None]] = {
+    "Create venv": _handle_venv_create,
+    "Python install": _handle_python_install,
+    "Python uninstall": _handle_python_uninstall,
+    "Python set default": _handle_set_default,
+    "Pip install (to default)": _handle_pip_install_default,
+    "Add dependency": _handle_add_dependency,
+    "Remove dependency": _handle_remove_dependency,
+    "Python pin": _handle_python_pin,
+    "Sync / install": _handle_sync,
+}
 
 
-def _wrap(text: str, width: int) -> list[str]:
-    if width <= 0:
-        return []
-    out: list[str] = []
-    for raw_line in text.splitlines():
-        if not raw_line.strip():
-            out.append("")
-            continue
-        line = raw_line.rstrip()
-        while len(line) > width:
-            cut = line.rfind(" ", 0, width)
-            if cut <= 0:
-                cut = width
-            out.append(line[:cut])
-            line = line[cut:].lstrip()
-        if line:
-            out.append(line)
-    return out
+def browser_actions() -> list[BrowserAction]:
+    return [
+        BrowserAction(
+            name=c.name,
+            handler=lambda c=c: _run_interactive_command(c),
+            command=c.command,
+            description=c.description,
+            examples=c.examples,
+        )
+        for c in _UV_COMMANDS
+    ]
+
+
+def _status(_action: BrowserAction) -> str:
+    return "[project detected]" if _is_project() else "[no project]"
 
 
 def main() -> None:
@@ -998,10 +826,7 @@ def main() -> None:
         log.warning("install uv: https://docs.astral.sh/uv/getting-started/installation/")
         sys.exit(1)
 
-    _ensure_curses()
-    import curses
-
-    curses.wrapper(_run_curses)
+    action_browser("uvcmd - uv command browser", browser_actions(), status=_status)
 
 
 if __name__ == "__main__":

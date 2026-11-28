@@ -188,6 +188,8 @@ agent discovers it on the reflex pass.
 | Pick one item from a list (curses) | `select_one(title, items, *, default_index=None)` → `int \| None` | `toolscripts.core.ui_curses` |
 | Pick zero or more items from a list (curses) | `select_many(title, items, *, preselected=None, disabled=None)` → `list[int] \| None` | `toolscripts.core.ui_curses` |
 | Drill-down browser (group → item + detail pane) | `browse_commands(title, entries, *, detail_provider=...)` | `toolscripts.core.ui_curses` |
+| Browser of runnable actions with a Command/Description/Examples preview, groups and a status footer (handler runs with the TUI suspended) | `action_browser(title, [BrowserAction(name, handler, ...)], status=...)` | `toolscripts.core.ui_actions` |
+| Integer prompt with default, re-asks on bad input | `ask_int(q, default=n)` → `int \| None` | `toolscripts.core.prompts` |
 | Running emulator of an AVD / stop it (waits until adb drops it) | `find_emulator_serial(avd)` → `str \| None`, `kill_emulator(serial)` → `bool` | `toolscripts.adb` |
 | Quote args for `adb shell` (device `sh` re-splits them) / encode `input text` (spaces → `%s`) | `shell_quote(arg)`, `input_text_arg(text)` | `toolscripts.adb` |
 | Pid of an app's main process on a device (`pidof`, falls back to `ps -A`/`ps`) | `find_app_pid(serial, package)` → `str \| None` | `toolscripts.adb` |
