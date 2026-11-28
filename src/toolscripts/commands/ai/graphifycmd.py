@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -17,7 +18,7 @@ from toolscripts.core.colors import GREEN, YELLOW, colored
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.platform import is_linux, is_macos, is_windows
 from toolscripts.core.prompts import yes_no
-from toolscripts.core.shell import capture, run, which
+from toolscripts.core.shell import capture, run, try_run, which
 from toolscripts.core.ui_curses import select_many, select_one
 
 from .tools import AI_TOOLS
@@ -113,11 +114,12 @@ def _opencode_configured() -> bool:
 
 def _project_name() -> str:
     try:
+        import tomllib
+    except ModuleNotFoundError:  # Python 3.10: no stdlib TOML parser
+        return PROJECT_ROOT.name
+    try:
         if _is_project():
-            import tomllib
-
-            raw = (PROJECT_ROOT / "pyproject.toml").read_bytes()
-            data = tomllib.load(raw)
+            data = tomllib.loads((PROJECT_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
             name: object = data.get("project", {}).get("name", "") or ""
             if name:
                 return str(name)
@@ -201,7 +203,8 @@ _PLATFORM_BY_ID: dict[str, _GraphifyPlatform] = {p.tool_id: p for p in GRAPHIFY_
 def _run_graphify(*args: str) -> bool:
     cmd = ["graphify", *args]
     log.info("running: %s", " ".join(cmd))
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    # cwd matters for project-scoped integrations (e.g. .cursor/rules/).
+    result = subprocess.run(cmd, capture_output=True, text=True, cwd=PROJECT_ROOT)
     if result.returncode != 0:
         stderr = result.stderr.strip()
         log.error("graphify failed (exit %d): %s", result.returncode, stderr or "(no output)")
@@ -830,13 +833,71 @@ def _handle_open_html() -> None:
         print(f"No graph.html found at {_graph_html_path()}. Build the graph first.")
         return
     if is_macos():
-        subprocess.run(["open", str(html_path)], check=True)
+        run(["open", str(html_path)])
     elif is_linux():
-        subprocess.run(["xdg-open", str(html_path)], check=True)
+        run(["xdg-open", str(html_path)])
     elif is_windows():
-        subprocess.run(["start", str(html_path)], shell=True, check=True)
+        os.startfile(str(html_path))  # type: ignore[attr-defined]
     else:
         print(f"Open this in your browser:\n  file://{html_path}")
+
+
+def _graphify_python_candidates() -> list[str]:
+    out: list[str] = []
+    # Written by the graphify skill: the interpreter it ran graphify with.
+    with contextlib.suppress(OSError):
+        out.append((_graphify_out() / ".graphify_python").read_text(encoding="utf-8").strip())
+    exe = which("graphify")
+    if exe:
+        real = Path(exe).resolve()
+        # POSIX console scripts (uv tool / pipx / venv) name their interpreter in the shebang.
+        with contextlib.suppress(OSError, UnicodeDecodeError):
+            with real.open("rb") as fh:
+                first = fh.readline().decode().strip()
+            if first.startswith("#!"):
+                interp = first[2:].strip().split()
+                if interp and Path(interp[0]).name.startswith("python"):
+                    out.append(interp[0])
+        # Windows launchers (Scripts\graphify.exe) sit next to the venv's python.exe.
+        out.append(str(real.parent / ("python.exe" if is_windows() else "python3")))
+    # uv tool on Windows copies the launcher into ~/.local/bin, so ask uv directly.
+    if which("uv"):
+        with contextlib.suppress(Exception):
+            tool_dir = Path(capture(["uv", "tool", "dir"], timeout=15)) / "graphifyy"
+            out.append(
+                str(tool_dir / "Scripts" / "python.exe")
+                if is_windows()
+                else str(tool_dir / "bin" / "python3")
+            )
+    out.append(sys.executable)
+    return out
+
+
+def _graphify_python() -> str | None:
+    """Return an interpreter that can ``import graphify``, or ``None``.
+
+    ``python`` on PATH usually can't: graphify is installed as an isolated
+    ``uv tool`` (see :func:`_install_graphify`) or pipx app with its own venv.
+    """
+    seen: set[str] = set()
+    for cand in _graphify_python_candidates():
+        if not cand or cand in seen or not Path(cand).is_file():
+            continue
+        seen.add(cand)
+        if try_run([cand, "-c", "import graphify"], quiet=True, timeout=30):
+            return cand
+    return None
+
+
+def _handle_serve_mcp() -> None:
+    py = _graphify_python()
+    if py is None:
+        log.error(
+            "no Python interpreter that can import graphify was found; "
+            "reinstall it with: uv tool install graphifyy"
+        )
+        return
+    run([py, "-m", "graphify.serve", str(_graph_json_path())])
 
 
 def _handle_status() -> None:
@@ -1034,7 +1095,7 @@ def _run_action(action: Action) -> None:
     elif h == "open_html":
         _handle_open_html()
     elif h == "serve_mcp":
-        run(["python", "-m", "graphify.serve", str(_graph_json_path())])
+        _handle_serve_mcp()
     elif h == "status":
         _handle_status()
     elif h == "benchmark":
@@ -1252,6 +1313,9 @@ def main() -> None:
     args = parser.parse_args()
     configure_from_args(args)
 
+    global PROJECT_ROOT
+    PROJECT_ROOT = Path(args.dir).resolve()
+
     if which("graphify") is None:
         if args.upgrade or args.all or args.tool:
             log.error(
@@ -1295,9 +1359,6 @@ def main() -> None:
             sys.exit(1)
         _install_one(plat)
         return
-
-    global PROJECT_ROOT
-    PROJECT_ROOT = Path(args.dir).resolve()
 
     _ensure_curses()
     import curses
