@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import getpass
 import sys
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
@@ -23,7 +24,11 @@ def main() -> None:
         description="Build an HTTP Basic Auth header value from key + secret.",
     )
     parser.add_argument("--key", help="key / username (prompted if omitted)")
-    parser.add_argument("--secret", help="secret / password (prompted if omitted)")
+    parser.add_argument(
+        "--secret",
+        help="secret / password (prompted without echo if omitted; command-line values "
+        "are visible to other processes)",
+    )
     add_logging_flags(parser)
     args = parser.parse_args()
     configure_from_args(args)
@@ -32,7 +37,7 @@ def main() -> None:
     if not key:
         log.error("key required")
         sys.exit(1)
-    secret = args.secret or ask("Enter secret")
+    secret = args.secret or getpass.getpass("Enter secret: ")
     if not secret:
         log.error("secret required")
         sys.exit(1)
@@ -40,7 +45,7 @@ def main() -> None:
     encoded = basic_auth(key, secret)
     print()
     print("Encoded Basic Auth string:")
-    print(f"key={key}, secret={secret}: {encoded}")
+    print(f"key={key}: {encoded}")
 
 
 if __name__ == "__main__":
