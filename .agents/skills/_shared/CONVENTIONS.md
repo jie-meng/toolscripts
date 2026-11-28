@@ -189,6 +189,7 @@ agent discovers it on the reflex pass.
 | Drill-down browser (group → item + detail pane) | `browse_commands(title, entries, *, detail_provider=...)` | `toolscripts.core.ui_curses` |
 | Running emulator of an AVD / stop it (waits until adb drops it) | `find_emulator_serial(avd)` → `str \| None`, `kill_emulator(serial)` → `bool` | `toolscripts.adb` |
 | Quote args for `adb shell` (device `sh` re-splits them) / encode `input text` (spaces → `%s`) | `shell_quote(arg)`, `input_text_arg(text)` | `toolscripts.adb` |
+| Pid of an app's main process on a device (`pidof`, falls back to `ps -A`/`ps`) | `find_app_pid(serial, package)` → `str \| None` | `toolscripts.adb` |
 | Git branch snapshot (local+remote, tracking/gone/merged/worktree) | `collect_snapshot(path=".")` → `BranchSnapshot` | `toolscripts.git_utils.branches` |
 | Exit 1 unless git is installed and cwd is a work tree | `require_git_repo()` | `toolscripts.git_utils` |
 
