@@ -18,6 +18,8 @@ from toolscripts.core.log import add_logging_flags, configure_from_args, get_log
 
 log = get_logger(__name__)
 
+_URL_TIMEOUT = 30  # seconds; a stalled server must not hang the terminal forever
+
 
 def _osc_prefix() -> bytes:
     if os.environ.get("TERM", "").startswith("screen"):
@@ -63,7 +65,7 @@ def main() -> None:
 
     if args.url:
         try:
-            with urllib.request.urlopen(args.url) as resp:
+            with urllib.request.urlopen(args.url, timeout=_URL_TIMEOUT) as resp:
                 payload = resp.read()
         except (OSError, ValueError) as exc:
             log.error("could not fetch %s: %s", args.url, exc)
