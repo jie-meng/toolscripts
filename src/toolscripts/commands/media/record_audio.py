@@ -15,9 +15,9 @@ import threading
 import time
 from pathlib import Path
 
+from toolscripts.core.ffmpeg import require_ffmpeg
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.platform import is_linux, is_macos, is_windows
-from toolscripts.core.shell import require
 
 log = get_logger(__name__)
 
@@ -309,6 +309,19 @@ def _list_macos_audio_devices() -> dict[int, str]:
     return audio_devices
 
 
+def _require_ffmpeg_for_discovery() -> None:
+    """Exit 1 unless ffmpeg is available: macOS device discovery needs it even with sox."""
+    if shutil.which("ffmpeg"):
+        return
+    log.error(
+        "ffmpeg not found.\n"
+        "  On macOS ffmpeg is required to discover the virtual audio device\n"
+        "  (sox, if installed, is still used for the recording itself):\n"
+        "    brew install ffmpeg"
+    )
+    sys.exit(1)
+
+
 def _is_virtual_audio(name: str) -> bool:
     lower = name.lower()
     return any(kw in lower for kw in VIRTUAL_AUDIO_KEYWORDS)
@@ -461,6 +474,7 @@ def main() -> None:
 
     if args.list_devices:
         if is_macos():
+            _require_ffmpeg_for_discovery()
             devices = _list_macos_audio_devices()
             current = _macos_get_default_output_name()
             for idx, name in devices.items():
@@ -471,20 +485,10 @@ def main() -> None:
             print("device listing is only supported on macOS currently")
         return
 
-    if is_macos() and not shutil.which("sox") and not shutil.which("ffmpeg"):
-        log.error(
-            "neither sox nor ffmpeg found.\n"
-            "  Install one (sox is preferred — ffmpeg has a known\n"
-            "  crackling bug on macOS):\n"
-            "    brew install sox"
-        )
-        sys.exit(1)
-    if not is_macos():
-        try:
-            require("ffmpeg")
-        except Exception as exc:
-            log.error("%s", exc)
-            sys.exit(1)
+    if is_macos():
+        _require_ffmpeg_for_discovery()
+    else:
+        require_ffmpeg()
 
     output_path = Path(args.output).expanduser()
     cmd = _build_record_cmd(output_path, args.format)

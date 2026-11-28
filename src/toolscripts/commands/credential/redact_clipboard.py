@@ -114,139 +114,147 @@ SENSITIVE_KEYWORDS: tuple[str, ...] = (
     "gemini-key",
 )
 
-_PLACEHOLDERS = (
-    "",
-    "null",
-    "none",
-    "undefined",
-    "changeme",
-    "your_key_here",
-    "your_secret_here",
-    "<your-key-here>",
+_PLACEHOLDERS = frozenset(
+    {
+        "",
+        "null",
+        "none",
+        "nil",
+        "undefined",
+        "changeme",
+        "your_key_here",
+        "your_secret_here",
+        "<your-key-here>",
+        MASK.lower(),
+    }
 )
 
-_SENTINEL = "\x00REDACTED\x00"
+_KW = "|".join(re.escape(k) for k in sorted(SENSITIVE_KEYWORDS, key=len, reverse=True))
+_IDENT = r"[A-Za-z0-9_.\-]"
 
-
-def _keyword_pattern() -> str:
-    return "|".join(re.escape(k) for k in SENSITIVE_KEYWORDS)
-
-
-def mask_text(text: str) -> tuple[str, int]:
-    """Mask sensitive values; returns (masked_text, replacement_count)."""
-    kw = _keyword_pattern()
-    count = 0
-
-    pem_re = re.compile(
-        r"(-----BEGIN\s+(?:RSA\s+)?(?:EC\s+)?(?:OPENSSH\s+)?PRIVATE\s+KEY-----)"
-        r"(.*?)"
-        r"(-----END\s+(?:RSA\s+)?(?:EC\s+)?(?:OPENSSH\s+)?PRIVATE\s+KEY-----)",
-        re.DOTALL | re.IGNORECASE,
+# A key that *contains* a sensitive keyword (MY_PASSWORD, X-Api-Key, db.password),
+# optionally quoted, then ``=`` or ``:``, then a double-, single- or un-quoted value.
+_KV_RE = re.compile(
+    rf"""
+    (?<![A-Za-z0-9_.\-])
+    (?P<kq>["']?)(?P<key>{_IDENT}*(?:{_KW}){_IDENT}*)(?P=kq)
+    [ \t]*[:=][ \t]*
+    (?:
+        "(?P<dq>(?:[^"\\\n]|\\.)*)"
+      | '(?P<sq>(?:[^'\\\n]|\\.)*)'
+      | (?=(?P<uq>[^\n]*))  # lookahead: later keys on the same line still match
     )
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
+# Text allowed before a key for it to count as "owning the line" (.env/YAML/shell).
+_LINE_LEAD_RE = re.compile(r"^[ \t]*(?:(?:export|set|declare)[ \t]+|-[ \t]+)?$", re.IGNORECASE)
+_INLINE_VALUE_RE = re.compile(r"""[^\s"',;&<>(){}\[\]]+""")
+_VAR_REF_RE = re.compile(r"^\$\{?[A-Za-z_][A-Za-z0-9_]*\}?$")
 
-    def pem_repl(m: re.Match[str]) -> str:
-        nonlocal count
+_PEM_RE = re.compile(
+    r"-----BEGIN (?P<label>(?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?)-----"
+    r"(?P<body>.*?)"
+    r"-----END (?P=label)-----",
+    re.DOTALL,
+)
+_AUTH_HEADER_RE = re.compile(
+    r"""\b(?:Proxy-)?Authorization["']?[ \t]*[:=][ \t]*["']?"""
+    r"(?:(?:Basic|Bearer|Token|Bot|Digest|Negotiate|NTLM|ApiKey|Key)[ \t]+)?"
+    r"""(?P<v>[^\s"'\\][^"'\r\n\\]*?)(?=[ \t]*(?:["'\r\n\\]|$))""",
+    re.IGNORECASE | re.MULTILINE,
+)
+# "Bearer <token>" outside an Authorization header; the token must contain a
+# digit so prose like "bearer authentication" is left alone.
+_BEARER_RE = re.compile(r"\bBearer[ \t]+(?P<v>(?=[\w\-.~+/]*\d)[\w\-.~+/]{8,}=*)", re.IGNORECASE)
+_URL_CRED_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9+.\-]*://[^\s:/@]+:(?P<v>[^\s/@]+)@")
+_CURL_USER_RE = re.compile(r"""(?:^|\s)(?:-u|--user)[ =]["']?[^\s:"']+:(?P<v>[^\s"']+)""")
+_JWT_RE = re.compile(r"\b(?P<v>eyJ[A-Za-z0-9\-_]+(?:\.[A-Za-z0-9\-_]+){2,})")
+_TOKEN_SHAPES_RE = re.compile(
+    r"\b(?P<v>"
+    r"gh[pousr]_[A-Za-z0-9]{20,}"
+    r"|github_pat_[A-Za-z0-9_]{20,}"
+    r"|glpat-[A-Za-z0-9_\-]{20,}"
+    r"|xox[abposr]-[A-Za-z0-9\-]{10,}"
+    r"|sk-(?:ant-|proj-)?[A-Za-z0-9_\-]{20,}"
+    r"|AKIA[0-9A-Z]{16}"
+    r"|AIza[0-9A-Za-z_\-]{35}"
+    r"|hf_[A-Za-z0-9]{30,}"
+    r")\b"
+)
+
+Span = tuple[int, int, str]  # start, end, replacement
+
+
+def _is_placeholder(value: str) -> bool:
+    v = value.strip()
+    return v.lower() in _PLACEHOLDERS or bool(_VAR_REF_RE.match(v))
+
+
+def _kv_spans(text: str) -> list[Span]:
+    spans: list[Span] = []
+    for m in _KV_RE.finditer(text):
+        for group in ("dq", "sq"):
+            if m.group(group) is not None:
+                if not _is_placeholder(m.group(group)):
+                    spans.append((m.start(group), m.end(group), MASK))
+                break
+        else:
+            start = m.start("uq")
+            raw = m.group("uq")
+            line_start = text.rfind("\n", 0, m.start()) + 1
+            owns_line = not m.group("kq") and _LINE_LEAD_RE.match(text[line_start : m.start()])
+            if owns_line:
+                # KEY=value on its own line: the value is the rest of the line,
+                # minus a trailing " # comment".
+                value = re.split(r"[ \t]+#", raw, maxsplit=1)[0].rstrip()
+                if value.startswith("-----BEGIN"):
+                    continue  # a PEM block; _PEM_RE masks its body
+            else:
+                inline = _INLINE_VALUE_RE.match(raw)
+                value = inline.group(0) if inline else ""
+            if not _is_placeholder(value):
+                spans.append((start, start + len(value), MASK))
+    return spans
+
+
+def _group_spans(pattern: re.Pattern[str], text: str, group: str = "v") -> list[Span]:
+    return [(m.start(group), m.end(group), MASK) for m in pattern.finditer(text)]
+
+
+def redact(text: str) -> tuple[str, int]:
+    """Mask secrets in ``text``; return ``(redacted_text, number_of_secrets)``.
+
+    Every rule reports only the *span of the secret itself*, all against the
+    original text; overlapping spans are resolved (earliest, then longest,
+    wins) before anything is replaced. So each secret is masked exactly once
+    and keys, separators, quotes and surrounding text are kept verbatim.
+    """
+    spans: list[Span] = [
+        (m.start("body"), m.end("body"), f"\n{MASK}\n") for m in _PEM_RE.finditer(text)
+    ]
+    spans += _kv_spans(text)
+    for pattern in (
+        _AUTH_HEADER_RE,
+        _BEARER_RE,
+        _URL_CRED_RE,
+        _CURL_USER_RE,
+        _JWT_RE,
+        _TOKEN_SHAPES_RE,
+    ):
+        spans += _group_spans(pattern, text)
+
+    out: list[str] = []
+    pos = count = 0
+    for start, end, repl in sorted(spans, key=lambda s: (s[0], -(s[1] - s[0]))):
+        if start < pos or start == end or text[start:end].strip() == MASK:
+            continue
+        out.append(text[pos:start])
+        out.append(repl)
+        pos = end
         count += 1
-        return f"{m.group(1)}\n{_SENTINEL}\n{m.group(3)}"
-
-    text = pem_re.sub(pem_repl, text)
-
-    export_quoted = re.compile(
-        rf'(export\s+)({kw})\s*=\s*(["\'])(.+?)\3', re.IGNORECASE | re.MULTILINE
-    )
-
-    def export_quoted_repl(m: re.Match[str]) -> str:
-        nonlocal count
-        count += 1
-        q = m.group(3)
-        return f"{m.group(1)}{m.group(2)}={q}{_SENTINEL}{q}"
-
-    text = export_quoted.sub(export_quoted_repl, text)
-
-    export_unquoted = re.compile(rf"(export\s+)({kw})\s*=\s*(\S+)", re.IGNORECASE | re.MULTILINE)
-
-    def export_unquoted_repl(m: re.Match[str]) -> str:
-        nonlocal count
-        if m.group(3).lower() in _PLACEHOLDERS:
-            return m.group(0)
-        count += 1
-        return f"{m.group(1)}{m.group(2)}={_SENTINEL}"
-
-    text = export_unquoted.sub(export_unquoted_repl, text)
-
-    dotenv_quoted = re.compile(rf'^({kw})\s*=\s*(["\'])(.+?)\2\s*$', re.IGNORECASE | re.MULTILINE)
-
-    def dotenv_quoted_repl(m: re.Match[str]) -> str:
-        nonlocal count
-        count += 1
-        q = m.group(2)
-        return f"{m.group(1)}={q}{_SENTINEL}{q}"
-
-    text = dotenv_quoted.sub(dotenv_quoted_repl, text)
-
-    dotenv_unquoted = re.compile(rf"^({kw})\s*=\s*(\S+)\s*$", re.IGNORECASE | re.MULTILINE)
-
-    def dotenv_unquoted_repl(m: re.Match[str]) -> str:
-        nonlocal count
-        if m.group(2).lower() in _PLACEHOLDERS:
-            return m.group(0)
-        count += 1
-        return f"{m.group(1)}={_SENTINEL}"
-
-    text = dotenv_unquoted.sub(dotenv_unquoted_repl, text)
-
-    quoted_key = re.compile(rf'(["\'])({kw})\1\s*[:=]\s*(["\'])(.+?)\3', re.IGNORECASE)
-
-    def quoted_key_repl(m: re.Match[str]) -> str:
-        nonlocal count
-        count += 1
-        q = m.group(3)
-        return f"{m.group(1)}{m.group(2)}{m.group(1)}: {q}{_SENTINEL}{q}"
-
-    text = quoted_key.sub(quoted_key_repl, text)
-
-    quoted_value = re.compile(rf'({kw})\s*[:=]\s*(["\'])(.+?)\2', re.IGNORECASE)
-
-    def quoted_value_repl(m: re.Match[str]) -> str:
-        nonlocal count
-        count += 1
-        q = m.group(2)
-        return f"{m.group(1)}: {q}{_SENTINEL}{q}"
-
-    text = quoted_value.sub(quoted_value_repl, text)
-
-    unquoted_value = re.compile(rf"({kw})\s*[:=]\s*(\S+)", re.IGNORECASE)
-
-    def unquoted_value_repl(m: re.Match[str]) -> str:
-        nonlocal count
-        value = m.group(2)
-        if _SENTINEL in value or value.lower() in _PLACEHOLDERS:
-            return m.group(0)
-        count += 1
-        return f"{m.group(1)}: {_SENTINEL}"
-
-    text = unquoted_value.sub(unquoted_value_repl, text)
-
-    bearer = re.compile(r"(Bearer\s+)([A-Za-z0-9\-_]+(?:\.[A-Za-z0-9\-_]+){2,})", re.IGNORECASE)
-
-    def bearer_repl(m: re.Match[str]) -> str:
-        nonlocal count
-        count += 1
-        return f"{m.group(1)}{_SENTINEL}"
-
-    text = bearer.sub(bearer_repl, text)
-
-    jwt = re.compile(r"\b(eyJ[A-Za-z0-9\-_]+(?:\.[A-Za-z0-9\-_]+){2,})\b")
-
-    def jwt_repl(_m: re.Match[str]) -> str:
-        nonlocal count
-        count += 1
-        return _SENTINEL
-
-    text = jwt.sub(jwt_repl, text)
-
-    text = text.replace(_SENTINEL, MASK)
-    return text, count
+    out.append(text[pos:])
+    return "".join(out), count
 
 
 def main() -> None:
@@ -266,7 +274,7 @@ def main() -> None:
         log.warning("clipboard is empty; nothing to do")
         return
 
-    masked, count = mask_text(text)
+    masked, count = redact(text)
     if count == 0:
         log.warning("no credentials detected; nothing changed")
         return

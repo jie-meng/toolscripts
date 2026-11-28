@@ -8,13 +8,20 @@ package is run from a checkout).
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import json
+import os
+import shutil
 import sys
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
-from toolscripts.core.shell import CommandNotFoundError, require, run
+from toolscripts.core.prompts import ask, choice
+from toolscripts.core.shell import require, run
 
 log = get_logger(__name__)
 
@@ -39,44 +46,56 @@ def _load_config() -> dict:
     sys.exit(1)
 
 
-def _ensure_tools() -> None:
-    for tool in ("mongodump", "mongorestore", "zip", "unzip"):
-        try:
-            require(tool)
-        except CommandNotFoundError as exc:
-            log.error("%s", exc)
-            sys.exit(1)
+@contextmanager
+def _password_config(password: str) -> Iterator[str]:
+    """Yield a private (0600) temp YAML config holding the password.
+
+    Passing ``-p <password>`` would expose it to other users via ``ps`` and
+    to our own ``-v`` debug log; mongodump/mongorestore 100.x read it from
+    ``--config`` instead.
+    """
+    fd, path = tempfile.mkstemp(prefix="mongo-tool-", suffix=".yaml")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            # A JSON string literal is a valid YAML double-quoted scalar.
+            fh.write(f"password: {json.dumps(password)}\n")
+        yield path
+    finally:
+        with contextlib.suppress(OSError):
+            os.unlink(path)
 
 
 def _dump(config: dict) -> None:
-    _ensure_tools()
+    require("mongodump")
     DUMP_DIR.mkdir(parents=True, exist_ok=True)
     target = DUMP_DIR / config["dbname"]
     if target.is_dir():
-        run(["rm", "-rf", str(target)])
-    run(
-        [
-            "mongodump",
-            "--forceTableScan",
-            "--host",
-            f"{config['host']}:{config['port']}",
-            "--authenticationDatabase",
-            config["dbname"],
-            "-u",
-            config["username"],
-            "-p",
-            config["password"],
-            "-d",
-            config["dbname"],
-            "-o",
-            str(DUMP_DIR),
-        ]
-    )
+        shutil.rmtree(target)
+    with _password_config(config["password"]) as password_file:
+        run(
+            [
+                "mongodump",
+                f"--config={password_file}",
+                "--forceTableScan",
+                "--host",
+                f"{config['host']}:{config['port']}",
+                "--authenticationDatabase",
+                config["dbname"],
+                "-u",
+                config["username"],
+                "-d",
+                config["dbname"],
+                "-o",
+                str(DUMP_DIR),
+            ]
+        )
 
     timestamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
     archive = DUMP_DIR / f"{config['dbname']}_{timestamp}.zip"
-    run(["zip", "-r", str(archive), config["dbname"]], cwd=str(DUMP_DIR))
-    run(["rm", "-rf", str(target)])
+    shutil.make_archive(
+        str(archive.with_suffix("")), "zip", root_dir=DUMP_DIR, base_dir=config["dbname"]
+    )
+    shutil.rmtree(target)
 
     archives = sorted(p for p in DUMP_DIR.iterdir() if p.is_file() and p.suffix == ".zip")
     keep = config.get("recordsCount", 10)
@@ -101,60 +120,42 @@ def _select_archive() -> Path | None:
     if not archives:
         log.warning("no archives in %s", DUMP_DIR)
         return None
-    print("Select archive:")
-    for i, p in enumerate(archives, 1):
-        print(f"  {i}. {p.name}")
-    try:
-        raw = input(f"Choice (1-{len(archives)}): ").strip()
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return None
-    if not raw.isdigit():
-        return None
-    idx = int(raw) - 1
-    if 0 <= idx < len(archives):
-        return archives[idx]
-    return None
+    idx = choice("Select archive:", [p.name for p in archives])
+    return None if idx is None else archives[idx]
 
 
 def _restore(config: dict, *, full: bool) -> None:
-    _ensure_tools()
+    require("mongorestore")
     archive = _select_archive()
     if archive is None:
         return
     DUMP_DIR.mkdir(parents=True, exist_ok=True)
     extracted = DUMP_DIR / config["dbname"]
     if extracted.is_dir():
-        run(["rm", "-rf", str(extracted)])
-    run(["unzip", str(archive)], cwd=str(DUMP_DIR))
+        shutil.rmtree(extracted)
+    shutil.unpack_archive(archive, DUMP_DIR, "zip")
 
-    cmd = [
-        "mongorestore",
+    restore_args = [
         "--drop",
         "--host",
         f"{config['host']}:{config['port']}",
         "-u",
         config["username"],
-        "-p",
-        config["password"],
         "-d",
         config["dbname"],
     ]
 
     if full:
-        cmd.append(str(extracted))
+        restore_args.append(str(extracted))
     else:
-        try:
-            class_name = input("Collection name to restore: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
-            return
+        class_name = ask("Collection name to restore")
         if not class_name:
             return
-        cmd.extend(["-c", class_name, str(extracted / f"{class_name}.bson")])
+        restore_args.extend(["-c", class_name, str(extracted / f"{class_name}.bson")])
 
-    run(cmd)
-    run(["rm", "-rf", str(extracted)])
+    with _password_config(config["password"]) as password_file:
+        run(["mongorestore", f"--config={password_file}", *restore_args])
+    shutil.rmtree(extracted)
     log.success("restore complete")
 
 
@@ -184,21 +185,15 @@ def main() -> None:
         _restore(config, full=True)
         return
 
-    print("Select action:")
-    print("  1) dump database")
-    print("  2) restore single collection")
-    print("  3) restore whole database")
-    print("  0) quit")
-    try:
-        choice = input("Choice: ").strip()
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return
-    if choice == "1":
+    action = choice(
+        "Select action:",
+        ["dump database", "restore single collection", "restore whole database", "quit"],
+    )
+    if action == 0:
         _dump(config)
-    elif choice == "2":
+    elif action == 1:
         _restore(config, full=False)
-    elif choice == "3":
+    elif action == 2:
         _restore(config, full=True)
 
 

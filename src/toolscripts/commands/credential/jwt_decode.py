@@ -17,6 +17,11 @@ log = get_logger(__name__)
 KNOWN_TIMESTAMP_CLAIMS = {"exp", "iat", "nbf", "auth_time"}
 
 
+def _c(text: str, color: str, *, bold: bool = False) -> str:
+    """Color for stdout: decide on stdout's tty, not stderr's (the colors default)."""
+    return colors.colored(text, color, bold=bold, stream=sys.stdout)
+
+
 def _b64_decode(segment: str) -> bytes:
     padding = 4 - len(segment) % 4
     if padding != 4:
@@ -43,7 +48,7 @@ def _format_timestamp(value: object) -> str:
 def _print_block(data: dict[str, Any], color: str) -> None:
     formatted = json.dumps(data, indent=2, ensure_ascii=False)
     for line in formatted.splitlines():
-        print(f"  {colors.colored(line, color)}")
+        print(f"  {_c(line, color)}")
 
 
 def _print_claim_annotations(data: dict[str, Any]) -> None:
@@ -53,7 +58,7 @@ def _print_claim_annotations(data: dict[str, Any]) -> None:
             human = _format_timestamp(data[key])
             if human:
                 line = f"  {key}: {data[key]} -> {human}"
-                annotations.append(colors.colored(line, colors.GREY))
+                annotations.append(_c(line, colors.GREY))
 
     if "exp" in data:
         try:
@@ -61,11 +66,11 @@ def _print_claim_annotations(data: dict[str, Any]) -> None:
             now = datetime.now(tz=timezone.utc)
             if exp_dt < now:
                 msg = f"  Token EXPIRED ({_format_timestamp(data['exp'])})"
-                annotations.append(colors.colored(msg, colors.RED, bold=True))
+                annotations.append(_c(msg, colors.RED, bold=True))
             else:
                 delta = exp_dt - now
-                msg = f"  Token valid (expires in {delta})"
-                annotations.append(colors.colored(msg, colors.GREEN))
+                msg = f"  Not expired (expires in {delta}); signature NOT verified"
+                annotations.append(_c(msg, colors.GREEN))
         except (ValueError, TypeError, OSError):
             pass
 
@@ -91,24 +96,25 @@ def decode_jwt(token: str) -> None:
 
     sep = "-" * 60
     print()
-    print(colors.colored(sep, colors.WHITE, bold=True))
-    print(colors.colored("  JWT Decoded", colors.WHITE, bold=True))
-    print(colors.colored(sep, colors.WHITE, bold=True))
+    print(_c(sep, colors.WHITE, bold=True))
+    print(_c("  JWT Decoded", colors.WHITE, bold=True))
+    print(_c(sep, colors.WHITE, bold=True))
 
     print()
-    print(colors.colored("> HEADER", colors.CYAN, bold=True))
+    print(_c("> HEADER", colors.CYAN, bold=True))
     _print_block(header, colors.CYAN)
 
     print()
-    print(colors.colored("> PAYLOAD", colors.GREEN, bold=True))
+    print(_c("> PAYLOAD", colors.GREEN, bold=True))
     _print_block(payload, colors.GREEN)
     _print_claim_annotations(payload)
 
     print()
-    print(colors.colored("> SIGNATURE", colors.YELLOW, bold=True))
-    print(f"  {colors.colored(signature, colors.YELLOW)}")
+    print(_c("> SIGNATURE", colors.YELLOW, bold=True))
+    print(f"  {_c(signature, colors.YELLOW)}")
     alg = header.get("alg", "unknown")
-    print(f"  {colors.colored(f'Algorithm: {alg}', colors.GREY)}")
+    print(f"  {_c(f'Algorithm: {alg}', colors.GREY)}")
+    print(f"  {_c('Signature NOT verified (decode only)', colors.YELLOW)}")
     print()
 
 

@@ -18,16 +18,21 @@ cropdetect pitfalls are deliberately avoided:
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 
+from toolscripts.core.ffmpeg import (
+    QUALITY_CHOICES,
+    encode_h264,
+    probe_audio_codec,
+    probe_video,
+    prompt_quality,
+    require_ffmpeg,
+)
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
-from toolscripts.core.shell import CommandNotFoundError, capture, require
-
-from ._ffmpeg_quality import encode, prompt_quality
+from toolscripts.core.shell import capture
 
 log = get_logger(__name__)
 
@@ -36,51 +41,8 @@ _CROP_RE = re.compile(r"crop=(\d+):(\d+):(\d+):(\d+)")
 Box = tuple[int, int, int, int]  # w, h, x, y
 
 
-def _probe(path: Path) -> tuple[int, int, float]:
-    """Return (width, height, duration_seconds) of the first video stream."""
-    out = capture(
-        [
-            "ffprobe",
-            "-v",
-            "error",
-            "-select_streams",
-            "v:0",
-            "-show_entries",
-            "stream=width,height:format=duration",
-            "-of",
-            "json",
-            str(path),
-        ]
-    )
-    data = json.loads(out)
-    stream = data["streams"][0]
-    width, height = int(stream["width"]), int(stream["height"])
-    duration = float(data.get("format", {}).get("duration") or stream.get("duration") or 0.0)
-    return width, height, duration
-
-
 # Audio codecs that are safe to stream-copy into an mp4/mov/mkv output.
 _COPYABLE_AUDIO = {"aac", "mp3"}
-
-
-def _audio_codec(path: Path) -> str | None:
-    """Codec name of the first audio stream, or None when there is none."""
-    out = capture(
-        [
-            "ffprobe",
-            "-v",
-            "error",
-            "-select_streams",
-            "a:0",
-            "-show_entries",
-            "stream=codec_name",
-            "-of",
-            "default=noprint_wrappers=1:nokey=1",
-            str(path),
-        ],
-        check=False,
-    ).strip()
-    return out or None
 
 
 def _detect_boxes(path: Path, duration: float, limit: int, samples: int) -> list[Box]:
@@ -176,8 +138,8 @@ def _process(
     dry_run: bool,
 ) -> bool:
     try:
-        frame_w, frame_h, duration = _probe(path)
-    except (ValueError, KeyError, json.JSONDecodeError) as exc:
+        frame_w, frame_h, duration = probe_video(path)
+    except (ValueError, KeyError, IndexError) as exc:
         log.error("cannot probe %s: %s", path, exc)
         return False
 
@@ -217,11 +179,11 @@ def _process(
         # The encoder is libx264, which cannot be muxed into webm.
         log.warning("%s: h264 does not fit webm; writing .mkv instead", out.name)
         out = out.with_suffix(".mkv")
-    codec = _audio_codec(path)
+    codec = probe_audio_codec(path)
     audio_copy = codec is None or codec in _COPYABLE_AUDIO
     if not audio_copy:
         log.info("audio codec %r not copy-safe here; re-encoding to aac", codec)
-    if not encode(
+    if not encode_h264(
         path, out, quality=quality, video_filter=f"crop={w}:{h}:{x}:{y}", audio_copy=audio_copy
     ):
         return False
@@ -237,7 +199,7 @@ def main() -> None:
     parser.add_argument("videos", nargs="+", help="video files to process")
     parser.add_argument(
         "--quality",
-        choices=("1", "2", "3"),
+        choices=QUALITY_CHOICES,
         help="encode quality: 1=low, 2=medium, 3=high (will prompt if omitted)",
     )
     parser.add_argument(
@@ -273,12 +235,7 @@ def main() -> None:
     args = parser.parse_args()
     configure_from_args(args)
 
-    try:
-        require("ffmpeg")
-        require("ffprobe")
-    except CommandNotFoundError as exc:
-        log.error("%s", exc)
-        sys.exit(1)
+    require_ffmpeg(ffprobe=True)
 
     crop_override: Box | None = None
     if args.crop:
