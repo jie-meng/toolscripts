@@ -83,10 +83,10 @@ date2timestamp            = "toolscripts.commands.time.from_date:main"
 timestamp-offset          = "toolscripts.commands.time.offset:main"
 
 # calc
-dec2bin                   = "toolscripts.commands.calc.dec2bin:main"
-dec2hex                   = "toolscripts.commands.calc.dec2hex:main"
-hex2bin                   = "toolscripts.commands.calc.hex2bin:main"
-hex2dec                   = "toolscripts.commands.calc.hex2dec:main"
+dec2bin                   = "toolscripts.commands.calc.base_convert:dec2bin_main"
+dec2hex                   = "toolscripts.commands.calc.base_convert:dec2hex_main"
+hex2bin                   = "toolscripts.commands.calc.base_convert:hex2bin_main"
+hex2dec                   = "toolscripts.commands.calc.base_convert:hex2dec_main"
 hex2rgb                   = "toolscripts.commands.calc.hex2rgb:main"
 
 # codec
