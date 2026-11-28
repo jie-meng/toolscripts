@@ -1,4 +1,12 @@
-"""``git-merge-to-main`` - merge current branch into the main branch."""
+"""``git-merge-to-main`` - merge current branch into the main branch.
+
+Flow: refuse on a dirty tree → update main from its remote → rebase the
+branch onto main → merge → push main → optionally delete the branch locally
+and on its remote. The remote branch is only offered for deletion after main
+was pushed successfully, so the work always exists on the remote somewhere.
+The branch's remote and upstream name are read *before* the local branch is
+deleted (``git branch -d`` drops that config).
+"""
 
 from __future__ import annotations
 
@@ -19,8 +27,8 @@ MAIN_BRANCH_CANDIDATES = ["main", "master"]
 
 
 def _list_local_branches() -> list[str]:
-    out = capture(["git", "branch"], check=False)
-    return [line.strip().lstrip("* ") for line in out.splitlines() if line.strip()]
+    out = capture(["git", "for-each-ref", "--format=%(refname:short)", "refs/heads"], check=False)
+    return [line for line in out.splitlines() if line]
 
 
 def _detect_main_branch() -> str | None:
@@ -55,21 +63,22 @@ def _pick_main_branch() -> str | None:
     return candidates[idx]
 
 
-def _remote_branch_exists(branch: str) -> bool:
-    """Check if the remote tracking branch exists."""
+def _upstream(branch: str) -> tuple[str, str] | None:
+    """Return ``(remote, remote_branch_name)`` for ``branch``'s upstream, if configured."""
     remote = capture(["git", "config", "--get", f"branch.{branch}.remote"], check=False)
-    if not remote:
-        return False
     merge_ref = capture(["git", "config", "--get", f"branch.{branch}.merge"], check=False)
-    if not merge_ref:
-        return False
-    # merge_ref is like refs/heads/feat-xxx
-    ref = merge_ref.replace("refs/heads/", "refs/remotes/" + remote + "/")
-    return_code = subprocess.call(
-        ["git", "show-ref", "--verify", "--quiet", ref],
-        text=True,
-    )
-    return return_code == 0
+    if not remote or remote == "." or not merge_ref.startswith("refs/heads/"):
+        return None
+    return remote, merge_ref.removeprefix("refs/heads/")
+
+
+def _remote_ref_exists(remote: str, name: str) -> bool:
+    out = capture(["git", "show-ref", "--verify", f"refs/remotes/{remote}/{name}"], check=False)
+    return bool(out)
+
+
+def _is_dirty() -> bool:
+    return bool(capture(["git", "status", "--porcelain", "--untracked-files=no"], check=False))
 
 
 def main() -> None:
@@ -103,15 +112,23 @@ def main() -> None:
         log.error("already on the main branch (%s), nothing to merge", main_branch)
         sys.exit(1)
 
+    if _is_dirty():
+        log.error("working tree has uncommitted changes — commit or stash them first")
+        sys.exit(1)
+
+    main_upstream = _upstream(main_branch)
+    remote = main_upstream[0] if main_upstream else "origin"
+    branch_upstream = _upstream(branch)
+
     log.info("source branch: %s", branch)
-    log.info("target branch: %s", main_branch)
+    log.info("target branch: %s (remote: %s)", main_branch, remote)
 
     # Step 1: update main branch
     log.info("updating %s to latest...", main_branch)
     try:
-        run(["git", "fetch", "origin", main_branch])
+        run(["git", "fetch", remote, main_branch])
     except subprocess.CalledProcessError as exc:
-        log.error("failed to fetch origin/%s", main_branch)
+        log.error("failed to fetch %s/%s", remote, main_branch)
         _print_failure("fetch", exc)
         sys.exit(1)
 
@@ -123,7 +140,7 @@ def main() -> None:
         sys.exit(1)
 
     try:
-        run(["git", "pull", "--ff-only", "origin", main_branch])
+        run(["git", "pull", "--ff-only", remote, main_branch])
     except subprocess.CalledProcessError as exc:
         log.error("failed to pull %s", main_branch)
         _print_failure("pull", exc)
@@ -169,17 +186,36 @@ def main() -> None:
     except subprocess.CalledProcessError as exc:
         log.error("merge failed — restoring to previous state")
         _print_failure("merge", exc)
-        run(["git", "checkout", branch], check=False)
-        run(["git", "reset", "--hard", original_commit], check=False)
-        run(["git", "checkout", main_branch], check=False)
-        log.info("state restored — nothing changed, you can retry")
+        # Never `reset --hard` while possibly on main: abort the merge, then
+        # move only the feature branch ref back to its pre-rebase commit.
+        run(["git", "merge", "--abort"], check=False)
+        run(["git", "branch", "-f", branch, original_commit], check=False)
+        log.info(
+            "state restored — %s unchanged, %s back at %s", main_branch, branch, original_commit[:9]
+        )
         sys.exit(1)
 
     log.success("%s merged into %s (%s)", branch, main_branch, ff_flag)
 
     has_errors = False
 
-    # Step 5: delete local branch
+    # Step 5: push main — before any remote deletion, so the work is never
+    # only on the local machine.
+    pushed = False
+    if yes_no(f"push {main_branch} to {remote}?", default=True):
+        log.info("pushing %s...", main_branch)
+        try:
+            run(["git", "push", remote, main_branch])
+            log.success("pushed %s", main_branch)
+            pushed = True
+        except subprocess.CalledProcessError as exc:
+            log.error("failed to push %s", main_branch)
+            _print_failure("push", exc)
+            has_errors = True
+    else:
+        log.warning("skipped push — %s is only updated locally", main_branch)
+
+    # Step 6: delete local branch
     if yes_no(f"delete local branch '{branch}'?", default=True):
         try:
             capture(["git", "branch", "-d", branch])
@@ -198,47 +234,32 @@ def main() -> None:
             else:
                 has_errors = True
 
-    # Step 6: delete remote branch if exists
-    if _remote_branch_exists(branch):
-        if yes_no(f"delete remote branch 'origin/{branch}'?", default=True):
+    # Step 7: delete remote branch (upstream was resolved before step 6)
+    if branch_upstream and _remote_ref_exists(*branch_upstream):
+        br_remote, br_name = branch_upstream
+        if not pushed:
+            log.warning("keeping %s/%s because %s was not pushed", br_remote, br_name, main_branch)
+        elif yes_no(f"delete remote branch '{br_remote}/{br_name}'?", default=True):
             try:
-                run(["git", "push", "origin", "--delete", "--no-verify", branch])
-                log.success("deleted remote branch origin/%s", branch)
+                run(["git", "push", br_remote, "--delete", "--no-verify", br_name])
+                log.success("deleted remote branch %s/%s", br_remote, br_name)
             except subprocess.CalledProcessError as exc:
-                log.error("failed to delete remote branch origin/%s", branch)
+                log.error("failed to delete remote branch %s/%s", br_remote, br_name)
                 _print_failure("push --delete", exc)
                 has_errors = True
     else:
         log.debug("no remote tracking branch for %s, skipping remote delete", branch)
 
-    # Step 7: push main
-    if yes_no(f"push {main_branch} to origin?", default=True):
-        log.info("pushing %s...", main_branch)
-        try:
-            run(["git", "push", "origin", main_branch])
-            log.success("pushed %s", main_branch)
-        except subprocess.CalledProcessError as exc:
-            log.error("failed to push %s", main_branch)
-            _print_failure("push", exc)
-            sys.exit(1)
-    else:
-        log.warning("skipped push — %s is only updated locally", main_branch)
-
     if has_errors:
         log.warning("completed with errors (see above)")
-    else:
-        log.success("done!")
+        sys.exit(1)
+    log.success("done!")
 
 
 def _restore_branch(branch: str) -> None:
     """Best-effort checkout back to the given branch."""
     with contextlib.suppress(FileNotFoundError):
-        subprocess.run(
-            ["git", "checkout", branch],
-            check=False,
-            text=True,
-            capture_output=True,
-        )
+        capture(["git", "checkout", branch], check=False)
 
 
 def _print_failure(step: str, exc: subprocess.CalledProcessError) -> None:
