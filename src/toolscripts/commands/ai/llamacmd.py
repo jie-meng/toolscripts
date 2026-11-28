@@ -147,7 +147,7 @@ def _get_model_dirs() -> list[Path]:
     dirs: list[Path] = []
     custom = os.environ.get("LLAMA_MODELS_DIR")
     if custom:
-        for d in custom.split(":"):
+        for d in custom.split(os.pathsep):
             p = Path(d).expanduser().resolve()
             if p.is_dir():
                 dirs.append(p)
@@ -283,7 +283,7 @@ def _handle_download_url() -> None:
     if not filename.endswith(".gguf"):
         filename += ".gguf"
 
-    custom = os.environ.get("LLAMA_MODELS_DIR", "").split(":")[0]
+    custom = os.environ.get("LLAMA_MODELS_DIR", "").split(os.pathsep)[0]
     dest_dir = Path(custom).expanduser() if custom else Path.home() / "models" / "llama"
     dest = dest_dir / filename
     dest.parent.mkdir(parents=True, exist_ok=True)
