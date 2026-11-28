@@ -914,8 +914,6 @@ class LogViewer:
 
 
 def main() -> None:
-    require_platform("macos")
-
     parser = argparse.ArgumentParser(
         prog="ios-log",
         description="Interactive curses-based iOS log viewer with level and text filtering.",
@@ -930,6 +928,7 @@ def main() -> None:
     add_logging_flags(parser)
     args = parser.parse_args()
     configure_from_args(args)
+    require_platform("macos")
 
     device = select_device()
     max_logs = args.max_logs * 10_000

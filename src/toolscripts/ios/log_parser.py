@@ -21,13 +21,15 @@ _COLORS = {
 }
 
 # Patterns for iOS log formats
-# Compact style: 2026-06-08 12:00:01.123 D MyApp[1234:5678] Message
+# ``log stream --style compact``: a two-column type code (``Db``, ``Df``,
+# ``I ``, ``E ``, ``F ``, ``A ``), then ``process[pid:tid]`` with a hex tid.
+# Process names may contain spaces ("Google Chrome Helper").
+#   2026-06-08 12:00:01.123 Df MyApp[1234:1a2b3c] [com.example:ui] Message
 _COMPACT_RE = re.compile(
-    r"(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d{3})\s+"
-    r"([VDIWEF])\s+"
-    r"(\S+?)\s*"
-    r"(?:\[(\d+):(\d+)\])?\s*"
-    r":\s*(.*)"
+    r"(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d+)\s+"
+    r"([A-Za-z]{1,2})\s+"
+    r"(.+?)\[(\d+):([0-9a-fA-F]+)\]"
+    r"\s?(.*)"
 )
 
 # /syslog style: Jun  8 12:00:01 iPhone MyApp[1234]: Message
@@ -47,14 +49,18 @@ _IDEVICYSYSLOG_RE = re.compile(
     r"<(\w+)>\s*:\s*(.*)"
 )
 
-# Level mapping from single char to full name
+# ``log`` compact type codes -> level names. ``A`` is an activity (shown as
+# Default); the one-letter V/D/W entries are kept for logcat-style input.
 _PRIORITY_TO_LEVEL = {
-    "V": "Debug",
-    "D": "Debug",
+    "Db": "Debug",
     "I": "Info",
-    "W": "Default",
+    "Df": "Default",
+    "A": "Default",
     "E": "Error",
     "F": "Fault",
+    "V": "Debug",
+    "D": "Debug",
+    "W": "Default",
 }
 
 # Full level names from idevicesyslog <Level> tags
@@ -101,8 +107,8 @@ def parse_log_line(line: str) -> LogEntry | None:
             timestamp=m.group(1),
             level=level,
             process=m.group(3),
-            pid=int(m.group(4)) if m.group(4) else 0,
-            tid=int(m.group(5)) if m.group(5) else 0,
+            pid=int(m.group(4)),
+            tid=int(m.group(5), 16),
             message=m.group(6),
             raw=line,
         )

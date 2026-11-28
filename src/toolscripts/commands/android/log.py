@@ -938,8 +938,6 @@ class LogViewer:
 
 
 def main() -> None:
-    require("adb")
-
     parser = argparse.ArgumentParser(
         prog="android-log",
         description="Interactive curses-based logcat viewer with level and text filtering.",
@@ -954,6 +952,7 @@ def main() -> None:
     add_logging_flags(parser)
     args = parser.parse_args()
     configure_from_args(args)
+    require("adb")
 
     device = select_device()
     max_logs = args.max_logs * 10_000

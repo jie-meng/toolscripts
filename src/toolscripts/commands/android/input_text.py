@@ -6,6 +6,7 @@ import argparse
 import sys
 
 from toolscripts.adb.devices import select_device
+from toolscripts.adb.shell import input_text_arg
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.prompts import ask
 from toolscripts.core.shell import run
@@ -31,7 +32,7 @@ def main() -> None:
 
     log.info("sending text to %s: %s", device, text)
     try:
-        run(["adb", "-s", device, "shell", "input", "text", text])
+        run(["adb", "-s", device, "shell", "input", "text", input_text_arg(text)])
         log.success("text sent")
     except Exception as exc:  # noqa: BLE001
         log.error("failed to send text: %s", exc)

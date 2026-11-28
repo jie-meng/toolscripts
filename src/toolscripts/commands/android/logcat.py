@@ -5,9 +5,10 @@ from __future__ import annotations
 import argparse
 
 from toolscripts.adb.devices import select_device
+from toolscripts.adb.processes import find_app_pid
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.prompts import ask
-from toolscripts.core.shell import capture, run
+from toolscripts.core.shell import run
 
 log = get_logger(__name__)
 
@@ -15,13 +16,12 @@ log = get_logger(__name__)
 def _select_pid(device: str, application_id: str) -> str:
     if not application_id:
         return ""
-    output = capture(["adb", "-s", device, "shell", "ps"], check=False)
-    for line in output.splitlines():
-        items = line.split()
-        if len(items) >= 9 and items[8] == application_id:
-            log.info("pid = %s", items[1])
-            return f"--pid={items[1]}"
-    return ""
+    pid = find_app_pid(device, application_id)
+    if pid is None:
+        log.warning("%s is not running on %s; showing unfiltered logs", application_id, device)
+        return ""
+    log.info("pid = %s", pid)
+    return f"--pid={pid}"
 
 
 def main() -> None:
@@ -38,6 +38,11 @@ def main() -> None:
         dest="filter_args",
         help='logcat filter spec, e.g. "TAG1:I TAG2:D *:S"; prompted if omitted',
     )
+    parser.add_argument(
+        "--clear",
+        action="store_true",
+        help="clear the device's log buffer (logcat -c) before streaming",
+    )
     add_logging_flags(parser)
     args = parser.parse_args()
     configure_from_args(args)
@@ -53,7 +58,8 @@ def main() -> None:
     else:
         filter_args = args.filter_args
 
-    run(["adb", "-s", device, "logcat", "-c"], check=False)
+    if args.clear:
+        run(["adb", "-s", device, "logcat", "-c"], check=False)
     cmd = ["adb", "-s", device, "logcat"]
     if pid_filter:
         cmd.append(pid_filter)

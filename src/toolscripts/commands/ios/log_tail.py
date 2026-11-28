@@ -1,4 +1,4 @@
-"""``ios-log`` - tail the iOS simulator log filtered by a substring."""
+"""``ios-log-tail`` - tail the iOS simulator log filtered by a substring."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ log = get_logger(__name__)
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="ios-log",
+        prog="ios-log-tail",
         description="Tail logs from the booted iOS simulator, grep-filtered by a pattern.",
     )
     parser.add_argument("pattern", help="filter substring passed to grep")

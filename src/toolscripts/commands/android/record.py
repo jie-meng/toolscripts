@@ -12,8 +12,7 @@ from pathlib import Path
 from toolscripts.adb.devices import select_device
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.shell import run
-
-from ._video import compress_video
+from toolscripts.core.video import offer_compression
 
 log = get_logger(__name__)
 
@@ -64,11 +63,7 @@ def main() -> None:
     if args.no_compress or not local.exists():
         return
 
-    response = input("Compress video? (Y/n, default Y, quality 1): ").strip().lower()
-    if response in ("", "y"):
-        compress_video(local, quality=1)
-    elif response in ("2", "3"):
-        compress_video(local, quality=int(response))
+    offer_compression(local)
 
 
 if __name__ == "__main__":

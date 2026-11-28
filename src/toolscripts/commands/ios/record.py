@@ -11,10 +11,10 @@ import sys
 import time
 from pathlib import Path
 
-from toolscripts.commands.android._video import compress_video
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.platform import require_platform
 from toolscripts.core.shell import CommandNotFoundError, capture, require
+from toolscripts.core.video import offer_compression
 
 log = get_logger(__name__)
 
@@ -99,11 +99,7 @@ def main() -> None:
     if args.no_compress or not video_file.exists():
         return
 
-    response = input("Compress video? (Y/n, default Y, quality 1): ").strip().lower()
-    if response in ("", "y", "1"):
-        compress_video(video_file, quality=1)
-    elif response in ("2", "3"):
-        compress_video(video_file, quality=int(response))
+    offer_compression(video_file)
 
 
 if __name__ == "__main__":

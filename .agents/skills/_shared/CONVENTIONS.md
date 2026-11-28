@@ -179,6 +179,7 @@ agent discovers it on the reflex pass.
 | Lazy-import an optional dep with a uniform install hint | `with optional_deps("<extra>"): import foo` | `toolscripts.core.optional` |
 | Measure dir/file size + human formatting | `dir_size(p)`, `path_size(p)`, `human_size(n)` | `toolscripts.core.size` |
 | Read npm global packages (skips node-bundled `npm`/`corepack` and npm's `.`-prefixed trash dirs) | `read_global_packages(modules_dir)` → `dict[str, str]` | `toolscripts.core.npm_global` |
+| Compress a recorded video with ffmpeg / ask "Compress video?" (Y/n or quality 1-3) | `compress_video(path, *, quality=1)`, `offer_compression(path)` | `toolscripts.core.video` |
 | Clipboard | `copy_to_clipboard(text)` | `toolscripts.core.clipboard` |
 | Install/replace/remove a file in a user-owned location without clobbering edits (identical → no-op, different → `.bak-<ts>` backup) | `write_with_backup(path, data)`, `remove_if_matches(path, data)`, `move_to_backup(path)` | `toolscripts.core.files` |
 | Platform gate | `require_platform("macos")` (also `"linux"`, `"windows"`) | `toolscripts.core.platform` |
@@ -188,6 +189,8 @@ agent discovers it on the reflex pass.
 | Pick zero or more items from a list (curses) | `select_many(title, items, *, preselected=None, disabled=None)` → `list[int] \| None` | `toolscripts.core.ui_curses` |
 | Drill-down browser (group → item + detail pane) | `browse_commands(title, entries, *, detail_provider=...)` | `toolscripts.core.ui_curses` |
 | Running emulator of an AVD / stop it (waits until adb drops it) | `find_emulator_serial(avd)` → `str \| None`, `kill_emulator(serial)` → `bool` | `toolscripts.adb` |
+| Quote args for `adb shell` (device `sh` re-splits them) / encode `input text` (spaces → `%s`) | `shell_quote(arg)`, `input_text_arg(text)` | `toolscripts.adb` |
+| Pid of an app's main process on a device (`pidof`, falls back to `ps -A`/`ps`) | `find_app_pid(serial, package)` → `str \| None` | `toolscripts.adb` |
 | Git branch snapshot (local+remote, tracking/gone/merged/worktree) | `collect_snapshot(path=".")` → `BranchSnapshot` | `toolscripts.git_utils.branches` |
 | Exit 1 unless git is installed and cwd is a work tree | `require_git_repo()` | `toolscripts.git_utils` |
 
