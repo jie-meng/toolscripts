@@ -166,7 +166,14 @@ def add_logging_flags(parser: argparse.ArgumentParser) -> None:
 
 
 def configure_from_args(args: argparse.Namespace) -> None:
-    """Apply ``-v``/``-q`` from a parsed argparse namespace."""
+    """Apply ``-v``/``-q`` from a parsed argparse namespace.
+
+    Also installs the shared excepthook (see :mod:`toolscripts.core.errors`)
+    so routine failures print one clean line instead of a traceback.
+    """
+    from toolscripts.core.errors import install_excepthook
+
+    install_excepthook(verbose=bool(getattr(args, "verbose", False)))
     if getattr(args, "verbose", False):
         set_level(logging.DEBUG)
     elif getattr(args, "quiet", False):
