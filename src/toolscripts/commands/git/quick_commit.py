@@ -25,8 +25,8 @@ from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.prompts import yes_no
-from toolscripts.core.shell import CommandNotFoundError, capture, require, run
-from toolscripts.git_utils.repo import current_branch, is_git_repo
+from toolscripts.core.shell import capture, run
+from toolscripts.git_utils.repo import current_branch, require_git_repo
 
 log = get_logger(__name__)
 
@@ -521,15 +521,7 @@ def main() -> None:
     args = parser.parse_args()
     configure_from_args(args)
 
-    try:
-        require("git")
-    except CommandNotFoundError as exc:
-        log.error("%s", exc)
-        sys.exit(1)
-
-    if not is_git_repo():
-        log.error("not inside a git repository")
-        sys.exit(1)
+    require_git_repo()
 
     branch = current_branch()
     if not branch:

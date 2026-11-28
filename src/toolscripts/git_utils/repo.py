@@ -3,21 +3,41 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
-from toolscripts.core.shell import capture
+from toolscripts.core.log import get_logger
+from toolscripts.core.shell import CommandNotFoundError, capture, require
+
+log = get_logger(__name__)
 
 
 def is_git_repo(path: str | Path = ".") -> bool:
-    """Return True if ``path`` is inside a git working tree."""
+    """Return True if ``path`` is inside a git working tree.
+
+    ``--is-inside-work-tree`` exits 0 but prints ``false`` inside ``.git/``,
+    so the output has to be checked, not just the exit status.
+    """
     try:
-        capture(
+        out = capture(
             ["git", "-C", str(path), "rev-parse", "--is-inside-work-tree"],
             check=True,
         )
-        return True
     except (subprocess.CalledProcessError, FileNotFoundError):
         return False
+    return out == "true"
+
+
+def require_git_repo(path: str | Path = ".") -> None:
+    """Exit 1 with a clear error unless git is installed and ``path`` is in a work tree."""
+    try:
+        require("git")
+    except CommandNotFoundError as exc:
+        log.error("%s", exc)
+        sys.exit(1)
+    if not is_git_repo(path):
+        log.error("not inside a git repository")
+        sys.exit(1)
 
 
 def repo_root(path: str | Path = ".") -> str:

@@ -20,12 +20,11 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import sys
 from dataclasses import dataclass
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.prompts import yes_no
-from toolscripts.core.shell import CommandNotFoundError, require, run
+from toolscripts.core.shell import run
 from toolscripts.core.ui_curses import ensure_curses_available, select_many
 from toolscripts.git_utils.branches import (
     BranchSnapshot,
@@ -33,7 +32,7 @@ from toolscripts.git_utils.branches import (
     RemoteBranch,
     collect_snapshot,
 )
-from toolscripts.git_utils.repo import is_git_repo
+from toolscripts.git_utils.repo import require_git_repo
 
 log = get_logger(__name__)
 
@@ -532,15 +531,7 @@ def main() -> None:
     args = parser.parse_args()
     configure_from_args(args)
 
-    try:
-        require("git")
-    except CommandNotFoundError as exc:
-        log.error("%s", exc)
-        sys.exit(1)
-
-    if not is_git_repo():
-        log.error("not a git repository (or any of the parent directories)")
-        sys.exit(1)
+    require_git_repo()
 
     snap = collect_snapshot()
     if not snap.local and not snap.remote_groups:
