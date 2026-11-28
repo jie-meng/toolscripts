@@ -6,7 +6,6 @@ import argparse
 import contextlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -16,6 +15,7 @@ from pathlib import Path
 
 from toolscripts.core.clipboard import copy_to_clipboard
 from toolscripts.core.colors import GREEN, YELLOW, colored
+from toolscripts.core.gitignore import update_block
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.platform import is_linux, is_macos, is_windows
 from toolscripts.core.prompts import yes_no
@@ -373,27 +373,16 @@ def _apply_gitignore_policy(ignore_all: bool) -> None:
         log.warning("%s not found; nothing to update", gitignore)
         return
 
-    content = gitignore.read_text(encoding="utf-8")
-    pattern = re.compile(
-        rf"\n*{re.escape(GRAPHIFY_GITIGNORE_HEADER)}\n(?:[^\n]*\n)*?(?=\n*(?:# |\Z))",
-        re.MULTILINE,
-    )
-    cleaned = pattern.sub("\n", content)
-    # Drop stale graphify-out entries left behind by old ai-links versions
-    # (their block is otherwise untouched; ai-links cleans its own up).
-    lines = [line for line in cleaned.splitlines() if line.strip() not in _LEGACY_GRAPHIFY_ENTRIES]
-    cleaned = "\n".join(lines).strip("\n")
-
     entries = (
         [GRAPHIFY_ENTRY_IGNORE_ALL]
         if ignore_all
         else [*GRAPHIFY_COMMIT_IGNORES, *GRAPHIFY_COMMIT_ALLOWS]
     )
-    block = "\n".join([GRAPHIFY_GITIGNORE_HEADER, *entries])
-    new = (cleaned + "\n\n" if cleaned else "") + block + "\n"
-
-    if new != content:
-        gitignore.write_text(new, encoding="utf-8")
+    # Also drop stale graphify-out entries old ai-links versions left
+    # outside any block (ai-links cleans its own block up).
+    if update_block(
+        gitignore, GRAPHIFY_GITIGNORE_HEADER, entries, drop_lines=_LEGACY_GRAPHIFY_ENTRIES
+    ):
         state = GRAPHIFY_STATE_IGNORE_ALL if ignore_all else GRAPHIFY_STATE_COMMIT
         log.success("updated %s — %s", gitignore, _GRAPHIFY_STATE_LABELS[state])
     else:

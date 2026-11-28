@@ -182,6 +182,7 @@ agent discovers it on the reflex pass.
 | Compress a recorded video with ffmpeg / ask "Compress video?" (Y/n or quality 1-3) | `compress_video(path, *, quality=1)`, `offer_compression(path)` | `toolscripts.core.video` |
 | Clipboard | `copy_to_clipboard(text)` | `toolscripts.core.clipboard` |
 | Install/replace/remove a file in a user-owned location without clobbering edits (identical → no-op, different → `.bak-<ts>` backup) | `write_with_backup(path, data)`, `remove_if_matches(path, data)`, `move_to_backup(path)` | `toolscripts.core.files` |
+| Own a managed block of rules in `.gitignore` (replace in place, never duplicate) | `update_block(path, "# header", entries)`, `replace_block(text, ...)` | `toolscripts.core.gitignore` |
 | Platform gate | `require_platform("macos")` (also `"linux"`, `"windows"`) | `toolscripts.core.platform` |
 | Prompts (`choice(..., raise_on_interrupt=True)` makes Ctrl-C abort even when a default exists) | `yes_no(...)`, `choice(...)`, `ask(...)` | `toolscripts.core.prompts` |
 | Require ffmpeg/ffprobe; existing input file or exit 1 | `require_ffmpeg(ffprobe=False)`, `require_input_file(raw, suffix=None)` → `Path` | `toolscripts.core.ffmpeg` |

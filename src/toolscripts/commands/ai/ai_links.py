@@ -46,11 +46,11 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from toolscripts.core.gitignore import update_block
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.ui_curses import select_many
 
@@ -268,26 +268,7 @@ def _gitignore_entries(root: Path, selected: set[str]) -> list[str]:
 
 def _update_gitignore(root: Path, selected: set[str]) -> None:
     gitignore = root / GITIGNORE_FILE
-    if not gitignore.exists():
-        return
-
-    content = gitignore.read_text(encoding="utf-8")
-    pattern = re.compile(
-        rf"\n*{re.escape(GITIGNORE_BLOCK_HEADER)}\n(?:[^\n]*\n)*?(?=\n*(?:# |\Z))",
-        re.MULTILINE,
-    )
-    cleaned = pattern.sub("\n", content).strip("\n")
-
-    entries = _gitignore_entries(root, selected)
-
-    if not entries:
-        new = (cleaned + "\n") if cleaned else ""
-    else:
-        block = "\n".join([GITIGNORE_BLOCK_HEADER, *entries])
-        new = (cleaned + "\n\n" if cleaned else "") + block + "\n"
-
-    if new != content:
-        gitignore.write_text(new, encoding="utf-8")
+    if update_block(gitignore, GITIGNORE_BLOCK_HEADER, _gitignore_entries(root, selected)):
         log.info("updated %s", gitignore)
 
 
