@@ -179,6 +179,7 @@ agent discovers it on the reflex pass.
 | Lazy-import an optional dep with a uniform install hint | `with optional_deps("<extra>"): import foo` | `toolscripts.core.optional` |
 | Measure dir/file size + human formatting | `dir_size(p)`, `path_size(p)`, `human_size(n)` | `toolscripts.core.size` |
 | Read npm global packages (skips node-bundled `npm`/`corepack` and npm's `.`-prefixed trash dirs) | `read_global_packages(modules_dir)` → `dict[str, str]` | `toolscripts.core.npm_global` |
+| Compress a recorded video with ffmpeg / ask "Compress video?" (Y/n or quality 1-3) | `compress_video(path, *, quality=1)`, `offer_compression(path)` | `toolscripts.core.video` |
 | Clipboard | `copy_to_clipboard(text)` | `toolscripts.core.clipboard` |
 | Install/replace/remove a file in a user-owned location without clobbering edits (identical → no-op, different → `.bak-<ts>` backup) | `write_with_backup(path, data)`, `remove_if_matches(path, data)`, `move_to_backup(path)` | `toolscripts.core.files` |
 | Platform gate | `require_platform("macos")` (also `"linux"`, `"windows"`) | `toolscripts.core.platform` |

@@ -1,6 +1,8 @@
-"""Shared helper for compressing video files via ffmpeg.
+"""Compress recorded videos with ffmpeg (``android-record``, ``ios-record``).
 
-Used by ``android-record`` and ``ios-record``.
+from toolscripts.core.video import offer_compression
+
+offer_compression(Path("clip.mp4"))  # asks "Compress video?", runs ffmpeg
 """
 
 from __future__ import annotations
@@ -8,6 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from toolscripts.core.log import get_logger
+from toolscripts.core.prompts import ask
 from toolscripts.core.shell import run, which
 
 log = get_logger(__name__)
@@ -54,3 +57,23 @@ def compress_video(input_file: Path, *, quality: int = 1) -> Path | None:
     except OSError:
         pass
     return output
+
+
+def parse_compress_answer(answer: str) -> int | None:
+    """Map a reply to the compression prompt to a quality (1-3), or None to skip."""
+    answer = answer.strip().lower()
+    if answer in ("", "y", "yes", "1"):
+        return 1
+    if answer in ("2", "3"):
+        return int(answer)
+    return None
+
+
+def offer_compression(path: Path) -> Path | None:
+    """Ask whether to compress ``path`` (default yes, quality 1) and do it."""
+    answer = ask("Compress video? Y/n, or quality 1-3 (1 smallest, 3 best)", default="y")
+    quality = parse_compress_answer(answer or "")
+    if quality is None:
+        log.info("skipping compression")
+        return None
+    return compress_video(path, quality=quality)
