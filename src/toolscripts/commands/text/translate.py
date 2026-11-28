@@ -7,6 +7,7 @@ import sys
 
 from toolscripts.core.clipboard import copy_to_clipboard
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
+from toolscripts.core.optional import optional_deps
 
 log = get_logger(__name__)
 
@@ -49,11 +50,8 @@ def main() -> None:
         log.error("no text to translate")
         sys.exit(1)
 
-    try:
+    with optional_deps("text"):
         from translate import Translator  # type: ignore[import-not-found]
-    except ImportError:
-        log.error("missing dependency: install with `pip install translate`")
-        sys.exit(1)
 
     translator = Translator(from_lang=source, to_lang=target)
     try:

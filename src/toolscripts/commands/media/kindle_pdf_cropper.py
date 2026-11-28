@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
+from toolscripts.core.optional import optional_deps
 from toolscripts.core.prompts import ask
 from toolscripts.core.shell import CommandNotFoundError, require, run
 
@@ -33,11 +34,8 @@ def _split_pdf_to_jpg(image_path: Path, base_name: str, src_pdf: Path) -> None:
 
 
 def _open_image_size(path: Path) -> tuple[int, int]:
-    try:
+    with optional_deps("media"):
         from PIL import Image  # type: ignore[import-not-found]
-    except ImportError as exc:
-        log.error("missing dependency: install with `pip install pillow`")
-        raise SystemExit(1) from exc
     with Image.open(path) as img:
         return img.size
 

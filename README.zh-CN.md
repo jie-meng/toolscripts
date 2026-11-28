@@ -72,8 +72,8 @@ pip install -e .                        # 等价于 ./manage.py install --pip
 | `clipboard`  | `pyperclip`                                   | `git-copy-diff`、`slugify` 等      |
 | `media`      | `pillow`、`matplotlib`                        | `img-resize`、`img-scale` 等       |
 | `office`     | `openpyxl`                                    | `xlsx-text2num`                    |
-| `pdf`        | `pymupdf`、`pillow`、`numpy`、`scipy`         | `pdf-save-ink`                     |
-| `text`       | `markdownify`、`translate`、`binaryornot`     | `web2md`、`translate` 等           |
+| `pdf`        | `pymupdf`、`pypdf`、`pillow`、`numpy`、`scipy` | `pdf-save-ink`、`pdf-merge`       |
+| `text`       | `markdownify`、`requests`、`beautifulsoup4`、`translate`、`binaryornot` | `web2md`、`translate` 等 |
 | `qrcode`     | `segno`、`zxing-cpp`、`pillow`                | `qr-gen`、`qr-decode`              |
 | `windows`    | `windows-curses`（仅 Windows）                | 基于 curses 的交互选择器           |
 | `llama`      | `huggingface-hub`                             | `llamacmd`（HF 搜索/下载）         |

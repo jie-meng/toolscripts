@@ -10,6 +10,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
+from toolscripts.core.optional import optional_deps
 
 log = get_logger(__name__)
 
@@ -65,11 +66,8 @@ def main() -> None:
         log.error("file not found: %s", csv_path)
         sys.exit(1)
 
-    try:
+    with optional_deps("media"):
         import matplotlib.pyplot as plt  # type: ignore[import-not-found]
-    except ImportError:
-        log.error("missing dependency: install with `pip install matplotlib`")
-        sys.exit(1)
 
     data, title = _read_data(csv_path, min_version=args.min_version, threshold=args.threshold)
     versions = sorted(data.keys(), key=lambda v: int(v) if v.isdigit() else float("inf"))

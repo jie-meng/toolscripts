@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
+from toolscripts.core.optional import install_hint
 from toolscripts.core.shell import CommandNotFoundError, require, run
 
 log = get_logger(__name__)
@@ -191,7 +192,7 @@ def _get_hf_api():
 
         return HfApi()
     except ImportError:
-        log.error("huggingface_hub not installed; run: pip install huggingface_hub")
+        log.error("huggingface_hub not installed; install with: %s", install_hint("llama"))
         return None
 
 
@@ -522,7 +523,7 @@ def _handle_clean_cache() -> None:
     try:
         from huggingface_hub import scan_cache_dir
     except ImportError:
-        log.error("huggingface_hub not installed; run: pip install huggingface_hub")
+        log.error("huggingface_hub not installed; install with: %s", install_hint("llama"))
         return
 
     print("Scanning HuggingFace cache for unreferenced GGUF files ...")

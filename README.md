@@ -79,8 +79,8 @@ Install only what you need:
 | `clipboard`  | `pyperclip`                                   | `git-copy-diff`, `slugify`, ...    |
 | `media`      | `pillow`, `matplotlib`                        | `img-resize`, `img-scale`, ...     |
 | `office`     | `openpyxl`                                    | `xlsx-text2num`                    |
-| `pdf`        | `pymupdf`, `pillow`, `numpy`, `scipy`         | `pdf-save-ink`                     |
-| `text`       | `markdownify`, `translate`, `binaryornot`     | `web2md`, `translate`, ...         |
+| `pdf`        | `pymupdf`, `pypdf`, `pillow`, `numpy`, `scipy` | `pdf-save-ink`, `pdf-merge`       |
+| `text`       | `markdownify`, `requests`, `beautifulsoup4`, `translate`, `binaryornot` | `web2md`, `translate`, ... |
 | `qrcode`     | `segno`, `zxing-cpp`, `pillow`                | `qr-gen`, `qr-decode`              |
 | `windows`    | `windows-curses` (Windows only)               | curses-based pickers               |
 | `llama`      | `huggingface-hub`                             | `llamacmd` (HF search / download)  |

@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
+from toolscripts.core.optional import optional_deps
 
 log = get_logger(__name__)
 
@@ -28,11 +29,8 @@ def _is_float(value: str) -> bool:
 
 
 def _process_workbook(source: Path, dest: Path) -> None:
-    try:
+    with optional_deps("office"):
         from openpyxl import load_workbook  # type: ignore[import-not-found]
-    except ImportError:
-        log.error("missing dependency: install with `pip install openpyxl`")
-        sys.exit(1)
 
     wb = load_workbook(source)
     converted = 0

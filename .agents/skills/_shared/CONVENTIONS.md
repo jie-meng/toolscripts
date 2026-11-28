@@ -171,10 +171,12 @@ agent discovers it on the reflex pass.
 | Need | Use | From |
 |---|---|---|
 | Logging | `get_logger`, `add_logging_flags`, `configure_from_args` | `toolscripts.core.log` |
-| Run external command (streaming) | `run([...])` | `toolscripts.core.shell` |
+| Run external command (streaming; `timeout=`, `quiet=True` to discard output) | `run([...])` | `toolscripts.core.shell` |
+| Start a long-running child (log tail, recorder, server) | `spawn([...], **popen_kwargs)` → `Popen` | `toolscripts.core.shell` |
 | Capture stdout | `capture([...])` | `toolscripts.core.shell` |
 | Probe / require binary | `which("foo")`, `require("foo")` | `toolscripts.core.shell` |
 | Best-effort run | `try_run([...])` | `toolscripts.core.shell` |
+| Lazy-import an optional dep with a uniform install hint | `with optional_deps("<extra>"): import foo` | `toolscripts.core.optional` |
 | Measure dir/file size + human formatting | `dir_size(p)`, `path_size(p)`, `human_size(n)` | `toolscripts.core.size` |
 | Read npm global packages (skips node-bundled `npm`/`corepack` and npm's `.`-prefixed trash dirs) | `read_global_packages(modules_dir)` → `dict[str, str]` | `toolscripts.core.npm_global` |
 | Clipboard | `copy_to_clipboard(text)` | `toolscripts.core.clipboard` |
@@ -187,6 +189,7 @@ agent discovers it on the reflex pass.
 | Drill-down browser (group → item + detail pane) | `browse_commands(title, entries, *, detail_provider=...)` | `toolscripts.core.ui_curses` |
 | Running emulator of an AVD / stop it (waits until adb drops it) | `find_emulator_serial(avd)` → `str \| None`, `kill_emulator(serial)` → `bool` | `toolscripts.adb` |
 | Git branch snapshot (local+remote, tracking/gone/merged/worktree) | `collect_snapshot(path=".")` → `BranchSnapshot` | `toolscripts.git_utils.branches` |
+| Exit 1 unless git is installed and cwd is a work tree | `require_git_repo()` | `toolscripts.git_utils` |
 
 `require_platform` prints a yellow warning and exits **0** (intentional no-op,
 not a failure) on unsupported OSes.
@@ -229,19 +232,22 @@ deprecated in new code.)
   - `clipboard` → `pyperclip`
   - `media`     → `pillow`, `matplotlib`
   - `office`    → `openpyxl`
-  - `text`      → `markdownify`, `translate`, `binaryornot`
+  - `pdf`       → `pymupdf`, `pypdf`, `pillow`, `numpy`, `scipy`
+  - `qrcode`    → `segno`, `zxing-cpp`, `pillow`
+  - `text`      → `markdownify`, `requests`, `beautifulsoup4`, `translate`, `binaryornot`
+  - `llama`     → `huggingface-hub`
   - `windows`   → `windows-curses` (Windows only)
 - When a command needs an optional dep, **import it lazily inside `main()`**
-  and surface a friendly error if missing — or, better, route through a
+  inside `with optional_deps("<extra>"):` — or, better, route through a
   `core/` helper that already does the fallback (e.g. `core.clipboard`).
 
 ```python
+from toolscripts.core.optional import optional_deps
+
 def main() -> None:
-    try:
-        import pyperclip  # noqa: F401
-    except ImportError:
-        log.error("clipboard support not installed; run: ./manage.py install --extras clipboard")
-        sys.exit(1)
+    with optional_deps("text"):          # exits 1 with a uniform install hint
+        import requests
+        from bs4 import BeautifulSoup
 ```
 
 If you really need a brand-new third-party dep, add it to the right extra in

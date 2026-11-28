@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
+from toolscripts.core.optional import optional_deps
 
 log = get_logger(__name__)
 
@@ -21,12 +22,9 @@ def main() -> None:
     args = parser.parse_args()
     configure_from_args(args)
 
-    try:
+    with optional_deps("qrcode"):
         import zxingcpp
         from PIL import Image
-    except ImportError:
-        log.error("missing dependency: install with `./manage.py install --extras qrcode`")
-        sys.exit(1)
 
     path = Path(args.image).expanduser()
     if not path.is_file():

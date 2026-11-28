@@ -27,6 +27,7 @@ import sys
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
+from toolscripts.core.optional import optional_deps
 
 log = get_logger(__name__)
 
@@ -271,7 +272,7 @@ def main() -> None:
     args = parser.parse_args()
     configure_from_args(args)
 
-    try:
+    with optional_deps("pdf"):
         import numpy as np
         from PIL import Image, ImageFilter
         from scipy import ndimage
@@ -280,9 +281,6 @@ def main() -> None:
             import pymupdf as fitz
         except ImportError:  # PyMuPDF < 1.24 only ships the legacy name
             import fitz
-    except ImportError as exc:
-        log.error("missing dependency (%s); install with: ./manage.py install --extras pdf", exc)
-        sys.exit(1)
 
     src = Path(args.input).expanduser()
     if not src.is_file():

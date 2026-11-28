@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
+from toolscripts.core.optional import optional_deps
 from toolscripts.core.prompts import ask
 
 log = get_logger(__name__)
@@ -47,11 +48,8 @@ def main() -> None:
     args = parser.parse_args()
     configure_from_args(args)
 
-    try:
+    with optional_deps("qrcode"):
         import segno
-    except ImportError:
-        log.error("missing dependency: install with `./manage.py install --extras qrcode`")
-        sys.exit(1)
 
     if args.scale < 1:
         log.error("scale must be >= 1 - got %s", args.scale)

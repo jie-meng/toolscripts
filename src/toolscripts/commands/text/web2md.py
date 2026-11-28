@@ -7,20 +7,16 @@ import sys
 
 from toolscripts.core.clipboard import copy_to_clipboard
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
+from toolscripts.core.optional import optional_deps
 
 log = get_logger(__name__)
 
 
 def web2md(url: str) -> str:
-    try:
+    with optional_deps("text"):
         import requests  # type: ignore[import-not-found]
         from bs4 import BeautifulSoup  # type: ignore[import-not-found]
         from markdownify import markdownify as md  # type: ignore[import-not-found]
-    except ImportError:
-        log.error(
-            "missing dependencies: install with `pip install requests beautifulsoup4 markdownify`"
-        )
-        sys.exit(1)
 
     resp = requests.get(url, timeout=15)
     resp.raise_for_status()

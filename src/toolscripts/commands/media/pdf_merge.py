@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
+from toolscripts.core.optional import optional_deps
 
 log = get_logger(__name__)
 
@@ -26,14 +27,8 @@ def main() -> None:
     args = parser.parse_args()
     configure_from_args(args)
 
-    try:
+    with optional_deps("pdf"):
         from pypdf import PdfWriter  # type: ignore[import-not-found]
-    except ImportError:
-        try:
-            from PyPDF2 import PdfMerger as PdfWriter  # type: ignore[import-not-found, no-redef]
-        except ImportError:
-            log.error("missing dependency: install with `pip install pypdf`")
-            sys.exit(1)
 
     directory = Path(args.directory).expanduser().resolve()
     if not directory.is_dir():

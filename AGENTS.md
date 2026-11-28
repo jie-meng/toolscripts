@@ -239,6 +239,17 @@ run(["adb", "devices"])              # streams output to user
 sha = capture(["git", "rev-parse", "HEAD"])
 ```
 
+### 4.6 Error handling
+
+`configure_from_args(args)` installs a shared excepthook
+(`core/errors.py`), so commands don't need their own `try/except` just to
+avoid tracebacks: an uncaught `CalledProcessError` prints
+`command failed (exit N): <cmd>` (plus captured stderr),
+`CommandNotFoundError` prints the missing binary, and Ctrl-C prints
+`interrupted` and exits 130. `-v` adds the traceback. Catch exceptions only
+when the command can do something better (recover, roll back, explain).
+`run`/`capture`/`spawn` raise `CommandNotFoundError` for a missing binary.
+
 ---
 
 ## 5. Logging
@@ -312,18 +323,22 @@ for `select_one` / `select_many`. New code should use the new names.
   - `clipboard` → `pyperclip`
   - `media`     → `pillow`, `matplotlib`
   - `office`    → `openpyxl`
-  - `text`      → `markdownify`, `translate`, `binaryornot`
+  - `pdf`       → `pymupdf`, `pypdf`, `pillow`, `numpy`, `scipy`
+  - `qrcode`    → `segno`, `zxing-cpp`, `pillow`
+  - `text`      → `markdownify`, `requests`, `beautifulsoup4`, `translate`, `binaryornot`
+  - `llama`     → `huggingface-hub`
   - `windows`   → `windows-curses` (Windows only)
-- When importing an optional dep, do it lazily inside the function and
-  surface a friendly error if the user hasn't installed the extra:
+- When importing an optional dep, do it lazily inside the function, wrapped
+  in `core.optional.optional_deps(<extra>)` so a missing extra gives the same
+  friendly install hint everywhere:
 
 ```python
+from toolscripts.core.optional import optional_deps
+
 def main() -> None:
-    try:
-        import pyperclip  # noqa: F401
-    except ImportError:
-        log.error("clipboard support not installed; run: ./manage.py install --extras clipboard")
-        sys.exit(1)
+    with optional_deps("text"):          # exits 1 with a uniform install hint
+        import requests
+        from bs4 import BeautifulSoup
 ```
 
 (Or just call `core.clipboard.copy_to_clipboard()` which already falls back
