@@ -18,6 +18,7 @@ from toolscripts.core.mermaid_options import (
     build_mmdc_command,
     numbered,
 )
+from toolscripts.core.prompts import ask
 from toolscripts.core.shell import CommandNotFoundError, require, run
 
 log = get_logger(__name__)
@@ -71,7 +72,9 @@ def _interactive(input_file: str) -> bool:
     if not path.exists():
         log.error("input file not found: %s", input_file)
         return False
-    output_name = input(f"\nOutput filename (default: {path.stem}): ").strip() or path.stem
+    output_name = ask("\nOutput filename", default=path.stem, on_cancel=None)
+    if output_name is None:
+        sys.exit(130)
     _print_options(_FORMATS, "Select output format")
     fmt = _choose(_FORMATS, "1", "Choose format (default: 1-PNG): ")
     output = f"{output_name}.{fmt}"
