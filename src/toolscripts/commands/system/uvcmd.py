@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
+from toolscripts.core.platform import is_windows
 from toolscripts.core.shell import CommandNotFoundError, require, run
 
 log = get_logger(__name__)
@@ -154,7 +155,7 @@ _UV_COMMANDS: list[UvCommand] = [
         "updates packages to match pyproject.toml.",
         examples=[
             "uv sync               # install all deps from lockfile",
-            "uv sync --all-packages  # include dev deps",
+            "uv sync --all-extras  # also install optional extras",
             "uv sync --no-dev     # skip dev dependencies",
         ],
         needs_project=True,
@@ -634,10 +635,13 @@ def _handle_venv_create() -> None:
     # Extract bare version string (e.g. cpython-3.13.3-macos-aarch64-none -> 3.13.3)
     parts = selected.split("-")
     version_str = parts[1] if len(parts) > 1 and parts[1][0].isdigit() else selected
-    Path(".python-version").write_text(version_str + "\n", encoding="utf-8")
     run(["uv", "venv", venv_name, "--python", selected])
+    Path(".python-version").write_text(version_str + "\n", encoding="utf-8")
     print(f"\nCreated {venv_name} with Python {selected}")
-    print(f"Activate with: source {venv_name}/bin/activate")
+    if is_windows():
+        print(f"Activate with: {Path(venv_name) / 'Scripts' / 'activate'}")
+    else:
+        print(f"Activate with: source {venv_name}/bin/activate")
 
 
 def _handle_python_install() -> None:
@@ -804,7 +808,7 @@ def _handle_sync() -> None:
         [
             "All deps          uv sync             (runtime + dev)",
             "Production only   uv sync --no-dev    (skip dev, use for deploy)",
-            "All packages      uv sync --all-packages  (include optional groups)",
+            "Everything        uv sync --all-extras --all-groups  (optional extras + groups)",
         ],
     )
     if choice is None:
@@ -816,7 +820,7 @@ def _handle_sync() -> None:
     elif choice == 1:
         run(["uv", "sync", "--no-dev"])
     else:
-        run(["uv", "sync", "--all-packages"])
+        run(["uv", "sync", "--all-extras", "--all-groups"])
 
 
 def _ensure_curses() -> None:
