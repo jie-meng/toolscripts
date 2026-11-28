@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
 
+from toolscripts.core.files import remove_if_matches, write_with_backup
 from toolscripts.core.log import get_logger
 
 from .tools import AI_TOOLS, AITool
@@ -166,21 +167,21 @@ def _item_installed(item: InstallableItem) -> bool:
 
 
 def _setup_item(item: InstallableItem) -> None:
+    """Install ``item``; an existing file with different content is backed up first."""
     tool = _tool_by_id(item.tool_id)
     if tool is None or not tool.is_installed():
         return
     target = tool.get_config_path() / item.relative_path
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(item.source.read_text(encoding="utf-8"), encoding="utf-8")
+    write_with_backup(target, item.source.read_bytes())
 
 
 def _cleanup_item(item: InstallableItem) -> None:
+    """Remove ``item``; a file that differs from the bundled copy is backed up, not deleted."""
     tool = _tool_by_id(item.tool_id)
     if tool is None:
         return
     target = tool.get_config_path() / item.relative_path
-    if target.exists():
-        target.unlink()
+    remove_if_matches(target, item.source.read_bytes())
 
 
 # ---------------------------------------------------------------------------

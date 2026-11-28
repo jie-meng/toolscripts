@@ -178,6 +178,7 @@ agent discovers it on the reflex pass.
 | Measure dir/file size + human formatting | `dir_size(p)`, `path_size(p)`, `human_size(n)` | `toolscripts.core.size` |
 | Read npm global packages (skips node-bundled `npm`/`corepack` and npm's `.`-prefixed trash dirs) | `read_global_packages(modules_dir)` → `dict[str, str]` | `toolscripts.core.npm_global` |
 | Clipboard | `copy_to_clipboard(text)` | `toolscripts.core.clipboard` |
+| Install/replace/remove a file in a user-owned location without clobbering edits (identical → no-op, different → `.bak-<ts>` backup) | `write_with_backup(path, data)`, `remove_if_matches(path, data)`, `move_to_backup(path)` | `toolscripts.core.files` |
 | Platform gate | `require_platform("macos")` (also `"linux"`, `"windows"`) | `toolscripts.core.platform` |
 | Prompts | `yes_no(...)`, `choice(...)`, `ask(...)` | `toolscripts.core.prompts` |
 | ANSI colors | `colors.RED`, `colors.colored(...)`, `colors_enabled(...)` | `toolscripts.core.colors` |

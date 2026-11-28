@@ -2,7 +2,9 @@
 
 Item-level curses interface: currently-installed items are shown pre-selected.
 Deselecting an item removes it. Nothing is installed — this command only
-removes items the user explicitly deselects.
+removes items the user explicitly deselects. A file whose content differs
+from the bundled copy (i.e. the user edited it, or it never came from us)
+is moved to a timestamped ``.bak-*`` sibling instead of being deleted.
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from .agents_common import (
     _cleanup_item,
     _item_installed,
     _item_label,
+    _tool_by_id,
     make_picker,
 )
 
@@ -66,14 +69,7 @@ def main() -> None:
         return
 
     if args.tool:
-        from .tools import AI_TOOLS
-
-        tool = None
-        for t in AI_TOOLS:
-            if t.tool_id == args.tool:
-                tool = t
-                break
-        if tool is None:
+        if _tool_by_id(args.tool) is None:
             log.error("unknown tool: %s", args.tool)
             sys.exit(1)
         removed = 0

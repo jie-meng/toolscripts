@@ -24,7 +24,9 @@ Behavior
 --------
 
 * Already-linked tools come pre-checked in the picker. Deselecting a tool
-  removes any of its links that this command had created.
+  removes its symlinks. Real files/directories at a managed path (e.g. a
+  real ``.github/`` or hand-written ``CLAUDE.md``) are never deleted or
+  replaced — ai-links warns and skips them.
 * The picker shows whether each tool is installed under your home dir as
   an informational hint, but installation is *not* a precondition for
   linking — a repo can be prepared on a machine that doesn't have the
@@ -34,10 +36,10 @@ Behavior
   where the user did ``ln -s .agents .claude``), ai-links *refuses* to
   create child links inside it — descending would produce a self-loop
   symlink. The user is told to remove the umbrella symlink first.
- * ``.gitignore`` is rewritten to ignore exactly the symlinks ai-links
- * would create — no blind appending, no ignoring of the user's other
- * config files.  ``.opencode`` is always included (opencode may create a
- * project-level config dir). (graphify-out handling lives in ``graphifycmd``.)
+* ``.gitignore`` is rewritten to ignore exactly the symlinks ai-links
+  would create — no blind appending, no ignoring of the user's other
+  config files.  ``.opencode`` is always included (opencode may create a
+  project-level config dir). (graphify-out handling lives in ``graphifycmd``.)
 """
 
 from __future__ import annotations
@@ -45,7 +47,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import re
-import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -147,18 +148,30 @@ def _find_agents_root(start: Path) -> Path | None:
         current = current.parent
 
 
-def _remove_path(path: Path) -> bool:
-    if path.is_symlink() or path.exists():
-        if path.is_dir() and not path.is_symlink():
-            shutil.rmtree(path)
-        else:
-            path.unlink()
+def _remove_link(path: Path) -> bool:
+    """Remove ``path`` only if it is a symlink.
+
+    ai-links only ever creates symlinks, so a real file or directory at a
+    managed path belongs to the user (e.g. a real ``.github/`` with CI
+    workflows, or a hand-written ``CLAUDE.md``) and must never be deleted.
+    """
+    if path.is_symlink():
+        path.unlink()
         return True
     return False
 
 
 def _replace_link(spec: LinkSpec, link_path: Path) -> None:
-    _remove_path(link_path)
+    if link_path.exists() and not link_path.is_symlink():
+        log.warning(
+            "skipping %s: a real %s already exists there; move it away first "
+            "if you want it replaced by a link to %s",
+            spec.link,
+            "directory" if link_path.is_dir() else "file",
+            spec.display_target,
+        )
+        return
+    _remove_link(link_path)
     link_path.parent.mkdir(parents=True, exist_ok=True)
     link_path.symlink_to(spec.link_target)
     log.info("link: %s -> %s", spec.link, spec.display_target)
@@ -202,7 +215,7 @@ def _apply_selection(root: Path, selected: set[str]) -> None:
                 continue
             if is_selected:
                 _replace_link(spec, link_path)
-            elif _remove_path(link_path):
+            elif _remove_link(link_path):
                 log.info("removed: %s", spec.link)
                 _maybe_rmdir_chain(link_path.parent, root)
 
@@ -226,12 +239,16 @@ def _maybe_rmdir_chain(start: Path, root: Path) -> None:
         cur = cur.parent
 
 
-def _gitignore_entries(selected: set[str]) -> list[str]:
+def _gitignore_entries(root: Path, selected: set[str]) -> list[str]:
     entries: list[str] = []
     for tool in TOOLS:
         if tool.tool_id not in selected:
             continue
         for spec in _link_specs(tool):
+            path = root / spec.link
+            # A real (user-owned) file/dir we skipped linking must stay tracked.
+            if path.exists() and not path.is_symlink():
+                continue
             entries.append(str(spec.link))
     # .opencode — when opencode is selected, the umbrella symlink
     # (.opencode -> .agents) is already in the link specs above. As a
@@ -261,7 +278,7 @@ def _update_gitignore(root: Path, selected: set[str]) -> None:
     )
     cleaned = pattern.sub("\n", content).strip("\n")
 
-    entries = _gitignore_entries(selected)
+    entries = _gitignore_entries(root, selected)
 
     if not entries:
         new = (cleaned + "\n") if cleaned else ""
