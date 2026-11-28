@@ -7,9 +7,12 @@ from pathlib import Path
 
 import pytest
 
+from toolscripts.commands.system import npm_gsync
 from toolscripts.commands.system.npm_gsync import (
     build_sync_plan,
     diff_packages,
+    list_versions,
+    packages_of,
     resolve_version,
 )
 from toolscripts.core.npm_global import read_global_packages
@@ -214,3 +217,53 @@ def test_wizard_cancel_aborts_without_changes(monkeypatch) -> None:
     mod._wizard_sync(WIZARD_VERSIONS, WIZARD_PKGS, move=False)
 
     assert not called
+
+
+@pytest.fixture
+def fake_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+    for var in ("FNM_DIR", "XDG_DATA_HOME", "APPDATA"):
+        monkeypatch.delenv(var, raising=False)
+    return home
+
+
+def test_fnm_dir_env_wins(fake_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FNM_DIR", str(fake_home / "custom"))
+    assert npm_gsync._versions_dir() == fake_home / "custom"
+
+
+def test_fnm_dir_xdg_data_home(fake_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_DATA_HOME", str(fake_home / "xdg"))
+    (fake_home / "xdg" / "fnm").mkdir(parents=True)
+    assert npm_gsync._versions_dir() == fake_home / "xdg" / "fnm"
+
+
+def test_fnm_dir_macos_application_support(
+    fake_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(npm_gsync, "is_macos", lambda: True)
+    monkeypatch.setattr(npm_gsync, "is_windows", lambda: False)
+    mac = fake_home / "Library" / "Application Support" / "fnm"
+    mac.mkdir(parents=True)
+    assert npm_gsync._versions_dir() == mac
+
+
+def test_fnm_dir_default_when_nothing_exists(fake_home: Path) -> None:
+    assert npm_gsync._versions_dir() in npm_gsync._default_fnm_dirs()
+
+
+def test_packages_of_windows_layout(fake_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FNM_DIR", str(fake_home / "fnm"))
+    install = fake_home / "fnm" / "node-versions" / "v22.1.0" / "installation"
+    _write_pkg(install / "node_modules" / "typescript", "5.6.0")
+    assert list_versions() == ["v22.1.0"]
+    assert packages_of("v22.1.0") == {"typescript": "5.6.0"}
+
+
+def test_packages_of_unix_layout(fake_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FNM_DIR", str(fake_home / "fnm"))
+    install = fake_home / "fnm" / "node-versions" / "v20.0.0" / "installation"
+    _write_pkg(install / "lib" / "node_modules" / "pnpm", "9.0.0")
+    assert packages_of("v20.0.0") == {"pnpm": "9.0.0"}

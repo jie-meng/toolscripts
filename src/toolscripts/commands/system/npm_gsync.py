@@ -4,7 +4,9 @@ Run with no subcommand (or ``npm-gsync wizard``) to open an interactive
 curses flow that picks versions and packages for you.
 
 Requires the ``fnm`` binary on PATH. Lists are read offline from each
-version's ``lib/node_modules`` directory; copy/move/clean operations
+version's global ``node_modules`` directory (``lib/node_modules`` on
+macOS/Linux, ``node_modules`` directly under the install on Windows);
+copy/move/clean operations
 run through ``fnm exec --using <ver> npm ...`` so they touch exactly the
 requested node version.
 """
@@ -19,6 +21,7 @@ from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.npm_global import read_global_packages
+from toolscripts.core.platform import is_macos, is_windows
 from toolscripts.core.prompts import yes_no
 from toolscripts.core.shell import CommandNotFoundError, require, run
 
@@ -30,13 +33,49 @@ _VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 # --- discovery -----------------------------------------------------------
 
 
+def _default_fnm_dirs() -> list[Path]:
+    """fnm's base-dir candidates when ``$FNM_DIR`` is unset, in fnm's own order.
+
+    Mirrors fnm's ``default_base_dir``: ``<data dir>/fnm`` (``$XDG_DATA_HOME``,
+    else ``~/.local/share`` on Unix / ``%APPDATA%`` on Windows), then the
+    legacy ``~/.fnm``, then ``~/Library/Application Support/fnm`` on macOS.
+    """
+    home = Path.home()
+    xdg = os.environ.get("XDG_DATA_HOME")
+    if xdg:
+        data = Path(xdg).expanduser()
+    elif is_windows():
+        appdata = os.environ.get("APPDATA")
+        data = Path(appdata) if appdata else home / "AppData" / "Roaming"
+    else:
+        data = home / ".local" / "share"
+    dirs = [data / "fnm", home / ".fnm"]
+    if is_macos():
+        dirs.append(home / "Library" / "Application Support" / "fnm")
+    return dirs
+
+
 def _versions_dir() -> Path:
     """Directory holding fnm's ``node-versions/`` tree."""
     env_dir = os.environ.get("FNM_DIR")
     if env_dir:
-        return Path(env_dir)
-    # fnm's default when FNM_DIR is unset (XDG data home on macOS/Linux).
-    return Path.home() / ".local" / "share" / "fnm"
+        return Path(env_dir).expanduser()
+    candidates = _default_fnm_dirs()
+    return next((d for d in candidates if d.is_dir()), candidates[0])
+
+
+def _modules_dir(version: str) -> Path:
+    """Global ``node_modules`` of an fnm-installed ``version``.
+
+    Unix node tarballs keep globals in ``lib/node_modules``; the Windows zip
+    has no ``lib/`` and keeps them right under the install directory.
+    """
+    install = _versions_dir() / "node-versions" / version / "installation"
+    unix = install / "lib" / "node_modules"
+    windows = install / "node_modules"
+    if not unix.is_dir() and windows.is_dir():
+        return windows
+    return unix
 
 
 def _version_key(name: str) -> tuple[int, int, int]:
@@ -67,7 +106,7 @@ def resolve_version(installed: list[str], raw: str) -> str:
 
 def packages_of(version: str) -> dict[str, str]:
     """name -> version for the global packages installed in ``version``."""
-    modules = _versions_dir() / "node-versions" / version / "installation" / "lib" / "node_modules"
+    modules = _modules_dir(version)
     return read_global_packages(modules)
 
 
@@ -125,7 +164,7 @@ def _select_names(requested: list[str], available: dict[str, str], where: str) -
 
 def _empty_scope_dirs(version: str) -> list[Path]:
     """Empty ``@scope`` dirs left in a version's global node_modules."""
-    modules = _versions_dir() / "node-versions" / version / "installation" / "lib" / "node_modules"
+    modules = _modules_dir(version)
     if not modules.is_dir():
         return []
     return [
