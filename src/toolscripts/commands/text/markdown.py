@@ -6,6 +6,7 @@ import argparse
 
 from toolscripts.core.clipboard import copy_to_clipboard
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
+from toolscripts.core.prompts import ask
 from toolscripts.core.ui_curses import select_one
 
 log = get_logger(__name__)
@@ -83,9 +84,8 @@ def _emit(content: str) -> None:
 
 
 def _table_flow() -> None:
-    try:
-        raw = input("Enter table dimensions (e.g. 3x5): ").strip()
-    except (EOFError, KeyboardInterrupt):
+    raw = ask("Enter table dimensions (e.g. 3x5)")
+    if raw is None:
         return
     try:
         rows, cols = (int(p) for p in raw.split("x"))

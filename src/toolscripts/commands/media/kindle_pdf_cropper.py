@@ -9,7 +9,7 @@ from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.optional import optional_deps
-from toolscripts.core.prompts import ask
+from toolscripts.core.prompts import ask, choice
 from toolscripts.core.shell import CommandNotFoundError, require, run
 
 log = get_logger(__name__)
@@ -126,28 +126,22 @@ def main() -> None:
     base_name = src_pdf.stem
     image_path = src_path / base_name
 
-    print("Please select an action:")
-    print("  1. splitPdf2Jpg")
-    print("  2. testImageSize")
-    print("  3. resizeAllImages")
-    print("  4. mergeJpg2Pdf")
-    try:
-        sel = int(input("Choice: ").strip())
-    except (ValueError, EOFError, KeyboardInterrupt):
-        log.error("invalid selection")
+    sel = choice(
+        "Please select an action:",
+        ["splitPdf2Jpg", "testImageSize", "resizeAllImages", "mergeJpg2Pdf"],
+    )
+    if sel is None:
+        log.error("no selection")
         sys.exit(1)
 
-    if sel == 1:
+    if sel == 0:
         _split_pdf_to_jpg(image_path, base_name, src_pdf)
-    elif sel == 2:
+    elif sel == 1:
         _test_crop(image_path, base_name, src_path)
-    elif sel == 3:
+    elif sel == 2:
         _resize_all(image_path, base_name)
-    elif sel == 4:
-        _merge_jpg_to_pdf(image_path, base_name, src_path)
     else:
-        log.error("unknown selection")
-        sys.exit(1)
+        _merge_jpg_to_pdf(image_path, base_name, src_path)
     log.success("done")
 
 

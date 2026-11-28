@@ -8,6 +8,7 @@ import sys
 from toolscripts.core.clipboard import copy_to_clipboard
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.optional import optional_deps
+from toolscripts.core.prompts import ask
 
 log = get_logger(__name__)
 
@@ -24,11 +25,10 @@ def main() -> None:
     configure_from_args(args)
 
     if args.lang is None:
-        try:
-            choice = input("Target language [en/zh]: ").strip().lower()
-        except (EOFError, KeyboardInterrupt):
-            print()
+        choice = ask("Target language [en/zh]")
+        if choice is None:
             sys.exit(0)
+        choice = choice.lower()
         if choice not in ("en", "zh"):
             log.error("only 'en' or 'zh' are supported")
             sys.exit(1)
@@ -41,10 +41,8 @@ def main() -> None:
     if args.text:
         text = " ".join(args.text)
     else:
-        try:
-            text = input("Enter text: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
+        text = ask("Enter text")
+        if text is None:
             sys.exit(0)
     if not text:
         log.error("no text to translate")

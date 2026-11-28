@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
+from toolscripts.core.prompts import ask, choice
 from toolscripts.core.shell import CommandNotFoundError, capture, require, run
 
 log = get_logger(__name__)
@@ -98,26 +99,16 @@ def _interactive_select() -> tuple[int, int] | None:
     options.append("Custom dimensions (e.g., 1233x999)")
     options.append("Use reference directory")
 
-    print("Select target size:")
-    for i, opt in enumerate(options, 1):
-        print(f"  {i}. {opt}")
-    try:
-        raw = input("Choice: ").strip()
-    except (EOFError, KeyboardInterrupt):
-        print()
+    idx = choice("Select target size:", options)
+    if idx is None:
         return None
-    if not raw or not raw.isdigit():
-        return None
-    idx = int(raw) - 1
     presets = list(PRESETS.values())
     if 0 <= idx < len(presets):
         _, w, h = presets[idx]
         return w, h
     if idx == len(presets):
-        try:
-            dims = input("Enter dimensions (WIDTHxHEIGHT): ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
+        dims = ask("Enter dimensions (WIDTHxHEIGHT)")
+        if not dims:
             return None
         try:
             w_str, h_str = dims.split("x")
@@ -125,10 +116,8 @@ def _interactive_select() -> tuple[int, int] | None:
         except ValueError:
             return None
     if idx == len(presets) + 1:
-        try:
-            ref = input("Enter reference directory: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
+        ref = ask("Enter reference directory")
+        if not ref:
             return None
         ref_path = Path(ref)
         if not ref_path.is_dir():
