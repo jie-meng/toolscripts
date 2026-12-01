@@ -1,0 +1,27 @@
+.agents/skills/_shared/CONVENTIONS.md
+  s_572b60ddff66ae::t_b84bdc7cc1a86d 185
+src/toolscripts/commands/ai/ai_links.py
+  s_572b60ddff66ae::t_3f70cdace4df55 53,271
+src/toolscripts/commands/ai/graphifycmd.py
+  s_572b60ddff66ae::t_475a41832dee2d 18,381-385
+src/toolscripts/core/gitignore.py
+  s_572b60ddff66ae::t_c38a7c5daa8f9a 1-64
+tests/test_core_gitignore.py
+  s_572b60ddff66ae::t_6e31762440c261 1-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0810cd73183857fe7e583ad273f96f85bbc5b0a5",
+  "prompts": {},
+  "sessions": {
+    "s_572b60ddff66ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "83bff7a5-54b3-40f5-bbe5-7e33cc22ca01",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
