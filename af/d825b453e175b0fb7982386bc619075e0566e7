@@ -1,0 +1,55 @@
+.agents/skills/_shared/CONVENTIONS.md
+  s_572b60ddff66ae::t_984acba07a32a2 174-175,179,192,235-238,241,245-246,248-250
+AGENTS.md
+  s_572b60ddff66ae::t_f32d5aa4036d46 242-252,326-329,331-333,336-337,339-341
+README.md
+  s_572b60ddff66ae::t_f48c39e88fb82e 82-83
+README.zh-CN.md
+  s_572b60ddff66ae::t_5fd2b7aa0d47a1 75-76
+pyproject.toml
+  s_572b60ddff66ae::t_5f12940c50a28a 39,46-47
+src/toolscripts/commands/ai/llamacmd.py
+  s_572b60ddff66ae::t_d6f09f4d04b7ed 18,195,526
+src/toolscripts/commands/media/kindle_pdf_cropper.py
+  s_572b60ddff66ae::t_b06f55c538912a 11,37
+src/toolscripts/commands/media/pdf_merge.py
+  s_572b60ddff66ae::t_efa3db2700bf40 10,30
+src/toolscripts/commands/media/pdf_save_ink.py
+  s_572b60ddff66ae::t_61b3bbe8b9d92a 30,275
+src/toolscripts/commands/media/qr_decode.py
+  s_572b60ddff66ae::t_54fb10379f389c 10,25
+src/toolscripts/commands/media/qr_gen.py
+  s_572b60ddff66ae::t_43364c80476a3c 10,51
+src/toolscripts/commands/system/codebuddy_setup.py
+  s_572b60ddff66ae::t_a2f1bdf2bf4e81 217
+src/toolscripts/commands/system/pi_update_all.py
+  s_572b60ddff66ae::t_a26947a5f43d13 32
+src/toolscripts/commands/text/statcounter.py
+  s_572b60ddff66ae::t_ed9e5b32d40a27 13,69
+src/toolscripts/commands/text/text2num.py
+  s_572b60ddff66ae::t_7e1fe0b27d82c7 10,32
+src/toolscripts/commands/text/translate.py
+  s_572b60ddff66ae::t_6bcd9b3fb1bbf5 10,53
+src/toolscripts/commands/text/web2md.py
+  s_572b60ddff66ae::t_d871ba505ab331 10,16
+src/toolscripts/core/optional.py
+  s_572b60ddff66ae::t_52d4165c443ea6 1-34
+uv.lock
+  s_572b60ddff66ae::t_80523a36e22ab7 6-7,328-329,448-455,1075-1099,1171-1172,1249-1285,1392-1434,1444-1516,1526-1537,1678-1894,1913-1921,1983,1988-1989,1992-1994,1996-2000,2003,2023-2038,2040,2043,2052,2058,2061-2064,2067,2069-2071,2074,2076,2139-2170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "afd825b453e175b0fb7982386bc619075e0566e7",
+  "prompts": {},
+  "sessions": {
+    "s_572b60ddff66ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "83bff7a5-54b3-40f5-bbe5-7e33cc22ca01",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
