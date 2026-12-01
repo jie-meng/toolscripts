@@ -1,0 +1,21 @@
+README.md
+  s_572b60ddff66ae::t_0b9c4a9e0ef924 143
+README.zh-CN.md
+  s_572b60ddff66ae::t_186163ac4d076b 135-136,138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "67ba2951580d8a05a6639f37368319c6cd98cd80",
+  "prompts": {},
+  "sessions": {
+    "s_572b60ddff66ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "83bff7a5-54b3-40f5-bbe5-7e33cc22ca01",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
