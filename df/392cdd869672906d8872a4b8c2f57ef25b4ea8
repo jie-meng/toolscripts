@@ -1,0 +1,37 @@
+.agents/skills/_shared/CONVENTIONS.md
+  s_572b60ddff66ae::t_3844efc7570a55 191-192
+AGENTS.md
+  s_572b60ddff66ae::t_ad6cd879585d03 285
+src/toolscripts/commands/ai/graphifycmd.py
+  s_572b60ddff66ae::t_8ff473b00dc75b 13,23,1031-1052,1054-1056,1059-1061,1064-1108,1196-1202
+src/toolscripts/commands/ai/llamacmd.py
+  s_572b60ddff66ae::t_71a6831e2c669f 13,19,21,226,271,330-331,337,343-344,348-349,369,404-408,427,434-438,590-618,637
+src/toolscripts/commands/docker/dockercmd.py
+  s_572b60ddff66ae::t_24cf02bb6954e1 1-6,12,16-17,110-119,127-129,153-155,176,192-195,198-201,204-255,267-268
+src/toolscripts/commands/system/uvcmd.py
+  s_572b60ddff66ae::t_0080986cc99df0 8,14,16,504-506,511,593-594,596,666-667,700-701,724-725,736-737,781-806,809-810,829
+src/toolscripts/core/prompts.py
+  s_572b60ddff66ae::t_4f05c5a2f41131 88-102
+src/toolscripts/core/ui_actions.py
+  s_572b60ddff66ae::t_3bd48559164653 1-266
+tests/test_action_browsers.py
+  s_572b60ddff66ae::t_d0e6c0b7bd909d 1-33
+tests/test_core_ui_actions.py
+  s_572b60ddff66ae::t_7cf791a8eb1db7 1-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "df392cdd869672906d8872a4b8c2f57ef25b4ea8",
+  "prompts": {},
+  "sessions": {
+    "s_572b60ddff66ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "83bff7a5-54b3-40f5-bbe5-7e33cc22ca01",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
