@@ -1,0 +1,33 @@
+src/toolscripts/commands/git/apply_patches.py
+  s_572b60ddff66ae::t_0479f8d17dfae6 1-9,14,16,18,22,27-49,66,68-81,83-84
+src/toolscripts/commands/git/branch_delete.py
+  s_572b60ddff66ae::t_6e481870020c85 27,35,534
+src/toolscripts/commands/git/make_patches.py
+  s_572b60ddff66ae::t_be92b853d2feb9 7,14,19-38,58-59,71-73,75,77-78,81
+src/toolscripts/commands/git/merge_to_main.py
+  s_572b60ddff66ae::t_1506fba86ebaa1 12,14,88
+src/toolscripts/commands/git/quick_commit.py
+  s_572b60ddff66ae::t_ed52b292552540 28-29,524
+src/toolscripts/git_utils/__init__.py
+  s_572b60ddff66ae::t_dff5d9f8b55826 8,11
+src/toolscripts/git_utils/repo.py
+  s_572b60ddff66ae::t_f864f3d5cc3523 6,9-12,16-20,22,28-40
+tests/test_git_patches.py
+  s_572b60ddff66ae::t_d5fc3e42767365 1-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "37503a4afaea112fc832a83c386c1c2f988158db",
+  "prompts": {},
+  "sessions": {
+    "s_572b60ddff66ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "83bff7a5-54b3-40f5-bbe5-7e33cc22ca01",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
