@@ -1,0 +1,21 @@
+src/toolscripts/core/prompts.py
+  s_572b60ddff66ae::t_aecb0f446ab6eb 14-19,22-24,32
+src/toolscripts/core/video.py
+  s_572b60ddff66ae::t_cb977e20709ae5 74-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b73e0f76e8819e9b1b44399d2283d6e04a6fdc83",
+  "prompts": {},
+  "sessions": {
+    "s_572b60ddff66ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "83bff7a5-54b3-40f5-bbe5-7e33cc22ca01",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
