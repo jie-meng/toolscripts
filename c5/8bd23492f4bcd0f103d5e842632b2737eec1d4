@@ -1,0 +1,19 @@
+src/toolscripts/commands/ai/npm_tools.py
+  s_572b60ddff66ae::t_d3f2921039ba30 14,65-66,72-80,94,241-242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c58bd23492f4bcd0f103d5e842632b2737eec1d4",
+  "prompts": {},
+  "sessions": {
+    "s_572b60ddff66ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "83bff7a5-54b3-40f5-bbe5-7e33cc22ca01",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
