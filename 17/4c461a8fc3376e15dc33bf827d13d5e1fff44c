@@ -1,0 +1,21 @@
+src/toolscripts/commands/android/rename_project.py
+  s_572b60ddff66ae::t_bdad496e985e28 12,16,29-38,41-43,45-50,52-53,57-58,60-65,67-117,127-130,140-142,145,147-170
+tests/test_android_rename_project.py
+  s_572b60ddff66ae::t_18956fb2d46f55 1-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "174c461a8fc3376e15dc33bf827d13d5e1fff44c",
+  "prompts": {},
+  "sessions": {
+    "s_572b60ddff66ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "83bff7a5-54b3-40f5-bbe5-7e33cc22ca01",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
