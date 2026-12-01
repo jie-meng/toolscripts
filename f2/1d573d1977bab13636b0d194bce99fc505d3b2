@@ -1,0 +1,33 @@
+.agents/skills/_shared/CONVENTIONS.md
+  s_572b60ddff66ae::t_17d06a8c1eb1d2 181
+src/toolscripts/commands/ai/agents_cleanup.py
+  s_572b60ddff66ae::t_15c7bbf842710a 5-7,23,72
+src/toolscripts/commands/ai/agents_common.py
+  s_572b60ddff66ae::t_41f1bac8966af6 9,170,175,179,184
+src/toolscripts/commands/ai/agents_setup.py
+  s_572b60ddff66ae::t_620eb42015d36d 6-9
+src/toolscripts/commands/ai/ai_links.py
+  s_572b60ddff66ae::t_bb3ae8c3bb1d83 27-29,39-42,151-159,165-174,218,242,248-251,281
+src/toolscripts/core/files.py
+  s_572b60ddff66ae::t_51705aa06a32c1 1-76
+tests/test_ai_links.py
+  s_572b60ddff66ae::t_4b67681dc8bc54 1-58
+tests/test_core_files.py
+  s_572b60ddff66ae::t_5e8ab73431ecdb 1-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f21d573d1977bab13636b0d194bce99fc505d3b2",
+  "prompts": {},
+  "sessions": {
+    "s_572b60ddff66ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "83bff7a5-54b3-40f5-bbe5-7e33cc22ca01",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
