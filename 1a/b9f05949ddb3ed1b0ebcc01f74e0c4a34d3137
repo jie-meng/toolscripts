@@ -1,0 +1,19 @@
+src/toolscripts/commands/ai/llamacmd.py
+  s_572b60ddff66ae::t_8c0a4f37e4df6e 150,286
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1ab9f05949ddb3ed1b0ebcc01f74e0c4a34d3137",
+  "prompts": {},
+  "sessions": {
+    "s_572b60ddff66ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "83bff7a5-54b3-40f5-bbe5-7e33cc22ca01",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
