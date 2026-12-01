@@ -1,0 +1,25 @@
+src/toolscripts/core/errors.py
+  s_572b60ddff66ae::t_dd3edc23efc500 1-73
+src/toolscripts/core/log.py
+  s_572b60ddff66ae::t_ee26965a4dfe65 169-176
+src/toolscripts/core/shell.py
+  s_572b60ddff66ae::t_6ba6ae9e7dbcb9 26-31,51-54,62-63,68-69,72-86,98,103-105,108-110,116-119,123-136,145
+tests/test_core_errors_shell.py
+  s_572b60ddff66ae::t_333d403aaf5785 1-64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "113552f3ee35b1949ce63a20727c9c0b248d8cf2",
+  "prompts": {},
+  "sessions": {
+    "s_572b60ddff66ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "83bff7a5-54b3-40f5-bbe5-7e33cc22ca01",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
