@@ -1,0 +1,21 @@
+src/toolscripts/commands/git/merge_to_main.py
+  s_572b60ddff66ae::t_629430df002331 1-9,30-31,66-67,70-81,115-122,124,129,131,143,189-195,202-218,237-242,244-245,247,255-256,262
+tests/test_git_merge_to_main.py
+  s_572b60ddff66ae::t_78a7b5fba97576 1-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d320593704de80f157ac4b8b14465228c6afaee8",
+  "prompts": {},
+  "sessions": {
+    "s_572b60ddff66ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "83bff7a5-54b3-40f5-bbe5-7e33cc22ca01",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
