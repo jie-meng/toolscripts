@@ -1,0 +1,33 @@
+src/toolscripts/commands/codec/decode_format_json.py
+  s_572b60ddff66ae::t_b981e6e493e633 1,26
+src/toolscripts/commands/codec/url_decode_params.py
+  s_572b60ddff66ae::t_7b003e93d046e9 1,43
+src/toolscripts/commands/credential/uuid_gen.py
+  s_572b60ddff66ae::t_8bc2efb91b4331 1,16
+src/toolscripts/commands/text/markdown.py
+  s_572b60ddff66ae::t_980ff3fd0b2af7 1,112
+src/toolscripts/commands/text/statcounter.py
+  s_572b60ddff66ae::t_1ee04038100363 1,43
+src/toolscripts/commands/text/text2num.py
+  s_572b60ddff66ae::t_5c3bc64ec11da8 1,53
+src/toolscripts/commands/text/translate.py
+  s_572b60ddff66ae::t_715b35f33fcadf 1,18
+tests/test_packaging.py
+  s_572b60ddff66ae::t_75144019391e43 1-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b88844c0dd62d85a601b6367a773c662c0624929",
+  "prompts": {},
+  "sessions": {
+    "s_572b60ddff66ae": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "83bff7a5-54b3-40f5-bbe5-7e33cc22ca01",
+        "model": "unknown"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
