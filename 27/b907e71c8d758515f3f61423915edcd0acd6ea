@@ -1,0 +1,21 @@
+.agents/skills/toolscripts-command-add/SKILL.md
+  s_7a08e2753e7dfb::t_406721d2077046 3
+.agents/skills/toolscripts-command-remove/SKILL.md
+  s_7a08e2753e7dfb::t_406721d2077046 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "27b907e71c8d758515f3f61423915edcd0acd6ea",
+  "prompts": {},
+  "sessions": {
+    "s_7a08e2753e7dfb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63435268-502c-40e2-86b0-d6d4636e1055",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
