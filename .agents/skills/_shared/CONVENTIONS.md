@@ -1,8 +1,8 @@
 # toolscripts conventions cheat-sheet
 
-This is a tight, copy-friendly reference for the **toolscripts** monorepo,
-extracted from `AGENTS.md`. The three `toolscripts-command-*` skills link
-here so they can stay short.
+Detailed reference for the **toolscripts** monorepo. `AGENTS.md` holds the
+always-on rules; this file holds the details the three `toolscripts-command-*`
+skills need. Keep facts in one place: don't copy content between the two.
 
 ---
 
@@ -13,6 +13,7 @@ src/toolscripts/
   core/             # pure utilities (log, colors, shell, prompts, platform...)
   adb/              # ADB helpers shared by android-* commands
   git_utils/        # git helpers shared by git-* commands
+  ios/              # iOS device / log helpers shared by ios-* commands
   commands/<domain>/<snake_name>.py    # one file per command
   data/<domain>/    # bundled non-code resources (agent prompts, configs...)
 scripts/            # rare bash-only scripts (last resort)
@@ -20,14 +21,14 @@ tests/              # pytest suite
 pyproject.toml      # [project.scripts] entry points + extras
 README.md           # English commands table
 README.zh-CN.md     # Chinese commands table
-AGENTS.md           # full conventions
+AGENTS.md           # always-on rules
 ```
 
 ### Layering rules
 
-- `core/` may not import from `adb/`, `git_utils/`, or `commands/`.
-- `adb/` and `git_utils/` may import from `core/`.
-- `commands/` may import from anything in `core/`, `adb/`, `git_utils/`.
+- `core/` may not import from `adb/`, `git_utils/`, `ios/`, or `commands/`.
+- `adb/`, `git_utils/` and `ios/` may import from `core/`.
+- `commands/` may import from anything in `core/`, `adb/`, `git_utils/`, `ios/`.
 - A command must **not** import from another command. Lift shared code to
   `core/` (or to a domain helper package) instead.
 
@@ -98,20 +99,15 @@ Required for every command:
 
 ## 4. Reuse first (DRY) — the reflex before writing code
 
-Every new command, bug fix, or refactor starts with a **reuse reflex** pass.
-Duplicated code is the biggest source of long-term drift here, so we treat
-reuse as a default behavior, not a stretch goal.
-
 ### The 3-question check (do this *before* writing code)
 
 For each non-trivial bit of behavior you're about to write:
 
-1. **Is there a `core/` helper for this?** Skim `src/toolscripts/core/` —
-   `log`, `colors`, `shell`, `clipboard`, `prompts`, `platform`,
-   `ui_curses`. If yes, use it. (See §5 for the table.)
+1. **Is there a `core/` helper for this?** Check the §5 table, then skim
+   `src/toolscripts/core/`. If yes, use it.
 2. **Is there a domain-shared package?** ADB plumbing → `toolscripts.adb`,
-   git plumbing → `toolscripts.git_utils`. Reuse before writing yet another
-   `subprocess.run(["adb", ...])` / `subprocess.run(["git", ...])`.
+   git plumbing → `toolscripts.git_utils`, iOS → `toolscripts.ios`. Reuse
+   before writing yet another `run(["adb", ...])` / `run(["git", ...])`.
 3. **Has another command already solved it?** Grep the relevant
    `commands/<domain>/` folder for keywords. If yes, see "When you find
    duplication" below.
@@ -124,9 +120,8 @@ For each non-trivial bit of behavior you're about to write:
 | Helper exists but missing one option | **Extend the helper** with a kwarg (backwards-compatible default). Don't fork. |
 | Two commands have near-identical code, you're about to write a third copy | **Stop and lift it.** Move shared code into `core/` (or `adb/` / `git_utils/` for domain-specific), then route old + new through it — in the **same change**, not "later". |
 
-**Threshold is two.** First time, fine, write it inline. Second time it's
-about to appear, lift it. Don't wait for "three strikes" — by then the
-call sites have drifted.
+**Threshold is two.** First time, write it inline; the second time it's
+about to appear, lift it.
 
 ### Hard rules
 
@@ -148,9 +143,7 @@ call sites have drifted.
 - Pure utility, useful across domains → add to `core/`.
 - Specific to one external tool's plumbing → add to `adb/` or `git_utils/`
   (or create a new domain-shared package if a third tool earns it).
-- Never put a "shared helper" inside a `commands/...` module just because
-  you happen to be editing that file — the next person looking for the
-  same helper will not find it there.
+- Never put a shared helper inside a `commands/...` module.
 
 When you create a new shared helper, add a row to §5 below so the next
 agent discovers it on the reflex pass.
@@ -211,15 +204,7 @@ not a failure) on unsupported OSes.
 
 ### Pickers — always reuse, almost never roll your own
 
-When a command needs the user to choose from a list, **default to** the
-shared pickers in `toolscripts.core.ui_curses`:
-
-| Need | Helper |
-|---|---|
-| Pick exactly one item | `select_one(title, items, *, default_index=None)` |
-| Pick any subset of items | `select_many(title, items, *, preselected=None, disabled=None)` |
-| Drill into a tree (group → item + detail) | `browse_commands(title, entries, *, detail_provider=...)` |
-
+For "choose from a list", use the `ui_curses` / `ui_actions` rows above.
 Reference implementations in the codebase:
 
 - `select_many` → `commands/ai/agents_setup.py` and `agents_cleanup.py`
@@ -234,24 +219,14 @@ The reference for that pattern is `commands/ai/npm_tools.py`. If you're
 doing plain "pick N of M" / "pick 1 of M", **stop** and use the helpers
 above — do not copy the npm-tools template.
 
-(Legacy aliases `single_select` / `multi_select` still work but are
-deprecated in new code.)
-
 ---
 
 ## 6. Dependencies
 
 - The base install must have **zero third-party runtime deps**. Standard
   library only.
-- Anything else goes behind an extra in `pyproject.toml`:
-  - `clipboard` → `pyperclip`
-  - `media`     → `pillow`, `matplotlib`
-  - `office`    → `openpyxl`
-  - `pdf`       → `pymupdf`, `pypdf`, `pillow`, `numpy`, `scipy`
-  - `qrcode`    → `segno`, `zxing-cpp`, `pillow`
-  - `text`      → `markdownify`, `requests`, `beautifulsoup4`, `translate`, `binaryornot`
-  - `llama`     → `huggingface-hub`
-  - `windows`   → `windows-curses` (Windows only)
+- Anything else goes behind an extra in `[project.optional-dependencies]`
+  of `pyproject.toml` (the source of truth for which extras exist).
 - When a command needs an optional dep, **import it lazily inside `main()`**
   inside `with optional_deps("<extra>"):` — or, better, route through a
   `core/` helper that already does the fallback (e.g. `core.clipboard`).
@@ -321,7 +296,8 @@ Logs go to **stderr**. Real human output goes to **stdout**.
 
 - Python 3.10+, `from __future__ import annotations` at the top of new files.
 - Type hints encouraged where they help.
-- `ruff check src/ && ruff format src/` must pass.
+- `ruff check src/ && ruff format src/` must pass. A mass reformat is its
+  own commit, never mixed into a feature commit.
 - Only comment the *why*, not the *what*. Don't narrate code.
 - Keep the line length under 100 chars (ruff is configured that way).
 
