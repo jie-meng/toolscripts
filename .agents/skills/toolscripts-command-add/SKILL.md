@@ -1,6 +1,6 @@
 ---
 name: toolscripts-command-add
-description: Add a new CLI command to the toolscripts monorepo following its conventions — picks the right domain folder, writes a `def main()` module under `src/toolscripts/commands/<domain>/`, wires the entry point into `[project.scripts]` in `pyproject.toml`, and updates the command tables in `README.md` and `README.zh-CN.md`. ALWAYS performs an "is this already covered?" check first against existing commands and proposes refactoring the closest match instead of creating a duplicate when the overlap is high. Use whenever the user asks to add a new tool/script/command, "create a script", "新增脚本", "加一个命令", "add a tool", or describes functionality they want exposed as a `toolscripts` CLI.
+description: Add a new CLI command to the toolscripts monorepo. First checks whether an existing command already covers it (and proposes extending that instead), then writes the module under src/toolscripts/commands/DOMAIN/, registers the entry point in pyproject.toml, and updates both READMEs. Use when the user wants a new tool, script or command, e.g. "add a command", "create a script", "新增脚本", "加一个命令".
 ---
 
 # toolscripts-command-add

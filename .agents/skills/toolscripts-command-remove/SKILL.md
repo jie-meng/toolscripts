@@ -1,6 +1,6 @@
 ---
 name: toolscripts-command-remove
-description: Delete an existing command from the toolscripts monorepo cleanly — removes the entry point from `[project.scripts]` in `pyproject.toml`, deletes the module file under `src/toolscripts/commands/<domain>/`, drops the command from the `README.md` and `README.zh-CN.md` tables, and surfaces any shared `core/`/`adb/`/`git_utils/` helpers that may now be orphaned. Confirms with the user that this is a real removal (not a rename — for renames use `toolscripts-command-modify`). Use when the user asks to delete/remove/drop a command, "remove this script", "this command is dead/obsolete", "下线脚本", "删除命令", "去掉这个工具", or wants to retire a tool from the monorepo.
+description: Remove a command from the toolscripts monorepo cleanly — entry point in pyproject.toml, module file, rows in both READMEs, bundled data, and any shared helpers left orphaned, optionally with a deprecation alias. Not for renames (use toolscripts-command-modify). Use when the user says "remove this command", "this command is obsolete", "删除命令", "下线脚本".
 ---
 
 # toolscripts-command-remove
