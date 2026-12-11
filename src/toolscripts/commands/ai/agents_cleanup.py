@@ -2,9 +2,8 @@
 
 Item-level curses interface: currently-installed items are shown pre-selected.
 Deselecting an item removes it. Nothing is installed — this command only
-removes items the user explicitly deselects. A file whose content differs
-from the bundled copy (i.e. the user edited it, or it never came from us)
-is moved to a timestamped ``.bak-*`` sibling instead of being deleted.
+removes items the user explicitly deselects; removed files are deleted
+outright, with no backup.
 """
 
 from __future__ import annotations

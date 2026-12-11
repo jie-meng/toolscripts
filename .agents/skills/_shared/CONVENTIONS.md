@@ -181,7 +181,8 @@ agent discovers it on the reflex pass.
 | Read npm global packages (skips node-bundled `npm`/`corepack` and npm's `.`-prefixed trash dirs) | `read_global_packages(modules_dir)` → `dict[str, str]` | `toolscripts.core.npm_global` |
 | Compress a recorded video with ffmpeg / ask "Compress video?" (Y/n or quality 1-3) | `compress_video(path, *, quality=1)`, `offer_compression(path)` | `toolscripts.core.video` |
 | Clipboard | `copy_to_clipboard(text)` | `toolscripts.core.clipboard` |
-| Install/replace/remove a file in a user-owned location without clobbering edits (identical → no-op, different → `.bak-<ts>` backup) | `write_with_backup(path, data)`, `remove_if_matches(path, data)`, `move_to_backup(path)` | `toolscripts.core.files` |
+| Install/replace a file in a user-owned location without clobbering edits (identical → no-op, different → `.bak-<ts>` backup) | `write_with_backup(path, data)`, `move_to_backup(path)` | `toolscripts.core.files` |
+| Overwrite a file the command fully owns (identical → no-op, no backup; a symlink is replaced, not written through) | `write_if_changed(path, data)` | `toolscripts.core.files` |
 | Own a managed block of rules in `.gitignore` (replace in place, never duplicate) | `update_block(path, "# header", entries)`, `replace_block(text, ...)` | `toolscripts.core.gitignore` |
 | Platform gate | `require_platform("macos")` (also `"linux"`, `"windows"`) | `toolscripts.core.platform` |
 | Prompts (`choice(..., raise_on_interrupt=True)` makes Ctrl-C abort even when a default exists) | `yes_no(...)`, `choice(...)`, `ask(...)` | `toolscripts.core.prompts` |

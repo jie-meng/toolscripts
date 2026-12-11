@@ -13,6 +13,10 @@ Preferences that apply to all my projects. Project-level instructions take prece
 
 - Prefer the standard library; justify any new third-party dependency.
 
+## Shell (zsh)
+
+- Never write an unquoted separator starting with `=` (e.g. `echo ======`) — zsh expands `=word` as a command path lookup, fails with `zsh: ===== not found`, and aborts the rest of the command line. Quote it (`echo '======'`) or use `echo ---`.
+
 ## Sensitive Data
 
 **Secrets and PII stay out of the transcript. Use values indirectly—never display them.**

@@ -4,9 +4,8 @@ Item-level curses interface: each instructions file and each sub-agent is
 independently selectable. Installed items are pre-selected; deselecting an
 item removes it.  Confirming applies both setup and cleanup in one pass.
 
-Existing files are never silently clobbered: identical content is a no-op,
-and different content (e.g. a hand-written ``~/.claude/CLAUDE.md``) is moved
-to a timestamped ``.bak-*`` sibling before the bundled copy is written.
+Installing overwrites the target with the bundled copy (identical content is
+a no-op); no backups are kept, so local edits to installed files are lost.
 """
 
 from __future__ import annotations

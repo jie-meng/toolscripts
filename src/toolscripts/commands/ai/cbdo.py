@@ -11,8 +11,7 @@ from toolscripts.core.shell import run
 
 log = get_logger(__name__)
 
-DEFAULT_MODEL = "hy3"
-
+DEFAULT_MODEL = "hy4flash-free"
 
 def _codebuddy_bin() -> str:
     for name in ("cbc", "codebuddy"):

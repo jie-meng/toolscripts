@@ -1,9 +1,9 @@
-"""Safe file-replacement helpers.
+"""File-replacement helpers.
 
-Commands that install files into user-owned locations (global AI
-instruction files, git hooks, editor configs, ...) must never silently
-destroy content the user wrote. These helpers make the safe path the easy
-one: identical content is a no-op, anything else is backed up first.
+``write_with_backup`` is for files the user may have hand-edited (git hooks,
+editor configs, ...): identical content is a no-op, anything else is backed
+up first. ``write_if_changed`` is for files a command fully owns and simply
+overwrites.
 """
 
 from __future__ import annotations
@@ -43,6 +43,23 @@ def same_content(path: Path, data: bytes) -> bool:
         return False
 
 
+def write_if_changed(path: Path, data: bytes | str, *, encoding: str = "utf-8") -> bool:
+    """Overwrite ``path`` with ``data`` unless it already holds exactly that.
+
+    A symlink at ``path`` is replaced by a regular file rather than written
+    through, so the link's target is never modified. Returns ``True`` if the
+    file was written.
+    """
+    raw = data.encode(encoding) if isinstance(data, str) else data
+    if same_content(path, raw) and not path.is_symlink():
+        return False
+    if path.is_symlink():
+        path.unlink()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(raw)
+    return True
+
+
 def write_with_backup(path: Path, data: bytes | str, *, encoding: str = "utf-8") -> bool:
     """Write ``data`` to ``path``, backing up any different existing content.
 
@@ -56,21 +73,4 @@ def write_with_backup(path: Path, data: bytes | str, *, encoding: str = "utf-8")
         move_to_backup(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(raw)
-    return True
-
-
-def remove_if_matches(path: Path, data: bytes | str, *, encoding: str = "utf-8") -> bool:
-    """Remove ``path`` if it holds exactly ``data``; otherwise back it up.
-
-    Used by "uninstall" flows: a file we installed verbatim is deleted, but a
-    file the user has edited (or never came from us) is moved aside rather
-    than lost. Returns ``True`` if anything was removed or moved.
-    """
-    if not (path.exists() or path.is_symlink()):
-        return False
-    raw = data.encode(encoding) if isinstance(data, str) else data
-    if same_content(path, raw):
-        path.unlink()
-    else:
-        move_to_backup(path)
     return True

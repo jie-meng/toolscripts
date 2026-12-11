@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from toolscripts.core.files import remove_if_matches, write_with_backup
+from toolscripts.core.files import write_if_changed, write_with_backup
 
 
 def _backups(p: Path) -> list[Path]:
@@ -42,22 +42,20 @@ def test_backup_names_do_not_collide(tmp_path: Path) -> None:
     assert sorted(b.read_text(encoding="utf-8") for b in _backups(p)) == ["a", "b", "c"]
 
 
-def test_remove_if_matches(tmp_path: Path) -> None:
-    p = tmp_path / "f.md"
-    p.write_text("bundled", encoding="utf-8")
-    assert remove_if_matches(p, "bundled") is True
-    assert not p.exists()
+def test_write_if_changed_overwrites_without_backup(tmp_path: Path) -> None:
+    p = tmp_path / "sub" / "f.md"
+    assert write_if_changed(p, "v1") is True
+    assert write_if_changed(p, "v1") is False
+    assert write_if_changed(p, "v2") is True
+    assert p.read_text(encoding="utf-8") == "v2"
     assert _backups(p) == []
 
 
-def test_remove_if_differs_backs_up(tmp_path: Path) -> None:
-    p = tmp_path / "f.md"
-    p.write_text("edited", encoding="utf-8")
-    assert remove_if_matches(p, "bundled") is True
-    assert not p.exists()
-    (bak,) = _backups(p)
-    assert bak.read_text(encoding="utf-8") == "edited"
-
-
-def test_remove_missing_is_noop(tmp_path: Path) -> None:
-    assert remove_if_matches(tmp_path / "nope", "x") is False
+def test_write_if_changed_replaces_symlink_not_target(tmp_path: Path) -> None:
+    target = tmp_path / "dotfiles.md"
+    target.write_text("v1", encoding="utf-8")
+    link = tmp_path / "f.md"
+    link.symlink_to(target)
+    assert write_if_changed(link, "v1") is True
+    assert not link.is_symlink()
+    assert target.read_text(encoding="utf-8") == "v1"
