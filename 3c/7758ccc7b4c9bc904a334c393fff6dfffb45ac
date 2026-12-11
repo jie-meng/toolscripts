@@ -1,0 +1,27 @@
+src/toolscripts/data/ai/agents/verifier.md
+  s_83e7863b14cdd0::t_2387a2fadd174c 3
+src/toolscripts/data/ai/agents/explainer.md
+  s_83e7863b14cdd0::t_2387a2fadd174c 3
+src/toolscripts/data/ai/agents/debugger.md
+  s_83e7863b14cdd0::t_2387a2fadd174c 3
+src/toolscripts/data/ai/AGENTS.md
+  s_83e7863b14cdd0::t_b04fa7ca0c7bb2 1,3,5,7-10,12,14,16
+src/toolscripts/data/ai/agents/planner.md
+  s_83e7863b14cdd0::t_2387a2fadd174c 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3c7758ccc7b4c9bc904a334c393fff6dfffb45ac",
+  "prompts": {},
+  "sessions": {
+    "s_83e7863b14cdd0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d4a9ee26-eec3-4f36-ba5e-37917a8da595",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
