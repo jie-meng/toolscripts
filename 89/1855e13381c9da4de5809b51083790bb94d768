@@ -1,0 +1,19 @@
+src/toolscripts/data/ai/AGENTS.md
+  s_1209c1a3aa0d91::t_bd302d83469aba 31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "891855e13381c9da4de5809b51083790bb94d768",
+  "prompts": {},
+  "sessions": {
+    "s_1209c1a3aa0d91": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "05afdada-63fc-4073-ad04-16e3ff782f3e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
