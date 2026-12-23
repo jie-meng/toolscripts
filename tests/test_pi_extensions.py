@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from toolscripts.commands.ai.pi_extensions import (
+    INSTALLED_TAG,
     MCP_SERVERS,
     PI_EXTENSIONS,
     _agent_dir,
@@ -14,6 +15,7 @@ from toolscripts.commands.ai.pi_extensions import (
     _pkg_installed,
     _read_settings_packages,
     _remove_mcp_servers,
+    _status_mark,
     _write_mcp_config,
 )
 
@@ -115,7 +117,12 @@ def test_picker_inputs_marks_and_preselects_installed() -> None:
     names, preselected, tags = _picker_inputs(["a", "b", "c"], {1})
     assert names == ["a", "b", "c"]
     assert preselected == [False, True, False]
-    assert tags == [None, "installed", None]
+    assert tags == [None, INSTALLED_TAG, None]
+
+
+def test_status_mark_pads_blank_to_tag_width() -> None:
+    assert _status_mark(True, INSTALLED_TAG) == f"[{INSTALLED_TAG}]"
+    assert _status_mark(False, INSTALLED_TAG) == "[" + " " * len(INSTALLED_TAG) + "]"
 
 
 def test_catalog_is_consistent() -> None:

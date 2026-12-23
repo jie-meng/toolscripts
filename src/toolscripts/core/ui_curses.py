@@ -181,7 +181,8 @@ def select_many_help(
 
     Behaves like :func:`select_many`, but the ``helps`` entry of the
     highlighted item is word-wrapped and shown at the bottom of the screen.
-    Optional ``tags`` are rendered right-aligned in green — use them for
+    Optional ``tags`` are rendered in green in a shared column just past the
+    widest item label — use them for
     per-item status such as ``"installed"``. Returns the chosen indices, or
     ``None`` on cancel.
     """
@@ -260,6 +261,8 @@ def _multi_select_help_impl(
             top = cursor - list_h + 1
 
         visible = range(top, min(top + list_h, total))
+        # Tags share one column, just past the widest label.
+        tag_col = max((len(f"  [x]  {item}") for item in items), default=0) + 2
         row = body_row
         for idx in visible:
             if idx == 0:
@@ -293,13 +296,9 @@ def _multi_select_help_impl(
                     stdscr.addstr(row, 0, label[: width - 1], attr | color)
                 if tag:
                     with contextlib.suppress(curses.error):
-                        max_tag = max(1, width - len(label) - 2)
-                        stdscr.addstr(
-                            row,
-                            max(0, width - len(tag[:max_tag]) - 1),
-                            tag[:max_tag],
-                            curses.color_pair(5),
-                        )
+                        tag_x = min(tag_col, width - 1)
+                        max_tag = max(1, width - tag_x - 1)
+                        stdscr.addstr(row, tag_x, tag[:max_tag], curses.color_pair(5))
                 row += 1
 
         # Help footer: show the description of the highlighted item.

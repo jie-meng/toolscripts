@@ -23,8 +23,8 @@ from toolscripts.core.ui_curses import select_many_help
 
 log = get_logger(__name__)
 
-INSTALLED_TAG = "installed"
-CONFIGURED_TAG = "configured"
+INSTALLED_TAG = "INSTALLED"
+CONFIGURED_TAG = "CONFIGURED"
 
 
 @dataclass(frozen=True)
@@ -284,16 +284,20 @@ def _remove_mcp_servers(target: Path, names: list[str]) -> Path:
 # ---------------------------------------------------------------------------
 
 
+def _status_mark(active: bool, tag: str) -> str:
+    """Bracketed status label, blank-padded to ``tag``'s width so columns line up."""
+    return f"[{tag if active else ' ' * len(tag)}]"
+
+
 def _print_list(agent_dir: Path, settings_sources: set[str]) -> None:
     print("Pi extensions:")
     for entry in PI_EXTENSIONS:
         installed = _pkg_installed(agent_dir, entry, settings_sources)
-        mark = "[installed]" if installed else "[      ]"
-        print(f"  {mark}  {entry.package}")
+        print(f"  {_status_mark(installed, INSTALLED_TAG)}  {entry.package}")
     print("MCP servers:")
     for server in MCP_SERVERS:
-        mark = "[configured]" if _mcp_configured(server.name) else "[          ]"
-        print(f"  {mark}  {server.name}")
+        configured = _mcp_configured(server.name)
+        print(f"  {_status_mark(configured, CONFIGURED_TAG)}  {server.name}")
 
 
 def main() -> None:
