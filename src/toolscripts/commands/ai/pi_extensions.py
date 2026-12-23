@@ -94,6 +94,16 @@ PI_EXTENSIONS: tuple[Entry, ...] = (
         "@piotr-oles/pi-cwd",
         "Forces relative paths: blocks absolute paths under the working directory to save tokens.",
     ),
+    Entry(
+        "npm:pi-opencode-go-quota",
+        "pi-opencode-go-quota",
+        "Shows OpenCode Go subscription usage (5h / weekly / monthly) in the Pi footer.",
+    ),
+    Entry(
+        "npm:pi-opencode-go-cache",
+        "pi-opencode-go-cache",
+        "Prompt caching for OpenCode Go models: per-session cache keys, 24h retention, breakpoints.",
+    ),
 )
 
 
