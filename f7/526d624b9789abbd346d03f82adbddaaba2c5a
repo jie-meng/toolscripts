@@ -1,0 +1,24 @@
+src/toolscripts/core/ui_curses.py
+  s_a27704e95b445a::t_4dc6d1fe53066e 184-185,264-265,299
+  s_a27704e95b445a::t_3141577925530a 300-301
+src/toolscripts/commands/ai/pi_extensions.py
+  s_a27704e95b445a::t_164f87abcc0abb 26-27,287-291,296,299-300
+tests/test_pi_extensions.py
+  s_a27704e95b445a::t_668079e49880a1 9,18,120-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f7526d624b9789abbd346d03f82adbddaaba2c5a",
+  "prompts": {},
+  "sessions": {
+    "s_a27704e95b445a": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a2fe-88b9-74b2-aaa7-3f1fbe6e1c07",
+        "model": "subq-savant-1.4-free"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
