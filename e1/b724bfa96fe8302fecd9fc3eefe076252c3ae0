@@ -1,0 +1,19 @@
+src/toolscripts/commands/ai/pi_extensions.py
+  s_a27704e95b445a::t_855fcfd8695039 97-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e1b724bfa96fe8302fecd9fc3eefe076252c3ae0",
+  "prompts": {},
+  "sessions": {
+    "s_a27704e95b445a": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2a2fe-88b9-74b2-aaa7-3f1fbe6e1c07",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
