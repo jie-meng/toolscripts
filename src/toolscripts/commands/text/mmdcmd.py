@@ -20,14 +20,10 @@ from toolscripts.core.mermaid_options import (
     FORMATS,
     SCALES,
     THEMES,
-    background_labels,
     build_mmdc_command,
     cmd_string,
-    first_key,
-    format_labels,
     label_for,
-    scale_labels,
-    theme_labels,
+    pick_option,
 )
 from toolscripts.core.shell import CommandNotFoundError, require, run
 from toolscripts.core.ui_curses import select_one
@@ -58,15 +54,6 @@ def _text_input(stdscr, prompt: str, default: str) -> str:
     return raw or default
 
 
-def _pick(stdscr, title: str, labels: list[str], table, default_value: str) -> str:
-    """Show a single-select picker and return the chosen table value."""
-    default_index = list(table).index(default_value)
-    chosen = select_one(title, labels, default_index=default_index)
-    if chosen is None:
-        return ""
-    return list(table.values())[chosen][0]
-
-
 def _run_curses(stdscr) -> None:
     import curses
 
@@ -90,44 +77,20 @@ def _run_curses(stdscr) -> None:
         output_name = stem
 
     # Step 3: theme + background
-    theme = _pick(
-        stdscr,
-        "Step 3 of 5 — select theme:",
-        theme_labels(),
-        THEMES,
-        first_key(THEMES),
-    )
+    theme = pick_option("Step 3 of 5 — select theme:", THEMES)
     if not theme:
         return
-    background = _pick(
-        stdscr,
-        "Step 3 of 5 — select background:",
-        background_labels(),
-        BACKGROUNDS,
-        first_key(BACKGROUNDS),
-    )
+    background = pick_option("Step 3 of 5 — select background:", BACKGROUNDS)
     if not background:
         return
 
     # Step 4: format
-    fmt = _pick(
-        stdscr,
-        "Step 4 of 5 — select output format:",
-        format_labels(),
-        FORMATS,
-        first_key(FORMATS),
-    )
+    fmt = pick_option("Step 4 of 5 — select output format:", FORMATS)
     if not fmt:
         return
 
     # Step 5: scale (sharpness) — only meaningful for raster outputs
-    scale = _pick(
-        stdscr,
-        "Step 5 of 5 — select scale (sharpness):",
-        scale_labels(),
-        SCALES,
-        "3",
-    )
+    scale = pick_option("Step 5 of 5 — select scale (sharpness):", SCALES, default="3")
     if not scale:
         return
 

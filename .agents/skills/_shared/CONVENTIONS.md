@@ -130,8 +130,8 @@ about to appear, lift it.
 - No raw `subprocess` — use `core.shell.run` / `capture` / `try_run` /
   `which` / `require`.
 - No raw ANSI color escapes — use `core.colors`.
-- No hand-rolled prompt loops — use `core.prompts.yes_no` / `choice` /
-  `ask`.
+- No hand-rolled prompt loops — use `core.prompts.yes_no` / `ask` /
+  `ask_int`. No type-a-number menus — use the curses pickers below.
 - No hand-rolled curses pickers — use `core.ui_curses.select_one` /
   `select_many` / `browse_commands` (see §5).
 - No DIY clipboard fallbacks — use `core.clipboard.copy_to_clipboard`.
@@ -172,18 +172,18 @@ agent discovers it on the reflex pass.
 | Lazy-import an optional dep with a uniform install hint | `with optional_deps("<extra>"): import foo` | `toolscripts.core.optional` |
 | Measure dir/file size + human formatting | `dir_size(p)`, `path_size(p)`, `human_size(n)` | `toolscripts.core.size` |
 | Read npm global packages (skips node-bundled `npm`/`corepack` and npm's `.`-prefixed trash dirs) | `read_global_packages(modules_dir)` → `dict[str, str]` | `toolscripts.core.npm_global` |
-| Compress a recorded video with ffmpeg / ask "Compress video?" (Y/n or quality 1-3) | `compress_video(path, *, quality=1)`, `offer_compression(path)` | `toolscripts.core.video` |
+| Compress a recorded video with ffmpeg / offer it via a quality picker | `compress_video(path, *, quality=1)`, `offer_compression(path)` | `toolscripts.core.video` |
 | Clipboard | `copy_to_clipboard(text)` | `toolscripts.core.clipboard` |
 | Install/replace a file in a user-owned location without clobbering edits (identical → no-op, different → `.bak-<ts>` backup) | `write_with_backup(path, data)`, `move_to_backup(path)` | `toolscripts.core.files` |
 | Overwrite a file the command fully owns (identical → no-op, no backup; a symlink is replaced, not written through) | `write_if_changed(path, data)` | `toolscripts.core.files` |
 | Own a managed block of rules in `.gitignore` (replace in place, never duplicate) | `update_block(path, "# header", entries)`, `replace_block(text, ...)` | `toolscripts.core.gitignore` |
 | Platform gate | `require_platform("macos")` (also `"linux"`, `"windows"`) | `toolscripts.core.platform` |
-| Prompts (`choice(..., raise_on_interrupt=True)` makes Ctrl-C abort even when a default exists) | `yes_no(...)`, `choice(...)`, `ask(...)` | `toolscripts.core.prompts` |
+| Prompts (free text, yes/no; for a list use `select_one`) | `yes_no(...)`, `ask(...)` | `toolscripts.core.prompts` |
 | Require ffmpeg/ffprobe; existing input file or exit 1 | `require_ffmpeg(ffprobe=False)`, `require_input_file(raw, suffix=None)` → `Path` | `toolscripts.core.ffmpeg` |
 | ffprobe a media file | `probe_duration(p)` → `float`, `probe_video(p)` → `(w, h, secs)`, `probe_audio_codec(p)` → `str \| None` | `toolscripts.core.ffmpeg` |
 | libx264 quality presets (1=low, 2=medium, 3=high) | `QUALITY_CHOICES`, `prompt_quality()`, `encode_h264(src, dst, quality=..., video_filter=None, audio_copy=False)` → `bool` | `toolscripts.core.ffmpeg` |
 | ANSI colors | `colors.RED`, `colors.colored(...)`, `colors_enabled(...)` | `toolscripts.core.colors` |
-| Pick one item from a list (curses) | `select_one(title, items, *, default_index=None)` → `int \| None` | `toolscripts.core.ui_curses` |
+| Pick one item from a list (curses; `None` on cancel or when stdin is not a terminal) | `select_one(title, items, *, default_index=None)` → `int \| None` | `toolscripts.core.ui_curses` |
 | Pick zero or more items from a list (curses) | `select_many(title, items, *, preselected=None, disabled=None)` → `list[int] \| None` | `toolscripts.core.ui_curses` |
 | Drill-down browser (group → item + detail pane) | `browse_commands(title, entries, *, detail_provider=...)` | `toolscripts.core.ui_curses` |
 | Browser of runnable actions with a Command/Description/Examples preview, groups and a status footer (handler runs with the TUI suspended) | `action_browser(title, [BrowserAction(name, handler, ...)], status=...)` | `toolscripts.core.ui_actions` |

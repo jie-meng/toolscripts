@@ -8,8 +8,9 @@ import sys
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
-from toolscripts.core.prompts import ask, choice
+from toolscripts.core.prompts import ask
 from toolscripts.core.shell import CommandNotFoundError, capture, require, run
+from toolscripts.core.ui_curses import select_one
 
 log = get_logger(__name__)
 
@@ -99,7 +100,7 @@ def _interactive_select() -> tuple[int, int] | None:
     options.append("Custom dimensions (e.g., 1233x999)")
     options.append("Use reference directory")
 
-    idx = choice("Select target size:", options)
+    idx = select_one("Select target size:", options)
     if idx is None:
         return None
     presets = list(PRESETS.values())

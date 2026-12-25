@@ -114,8 +114,7 @@ Common reuse traps to catch here:
   and it's the exception, not the template.
 - Calling `adb` → use `toolscripts.adb` helpers, not raw `subprocess`.
 - Calling `git` → use `toolscripts.git_utils` helpers.
-- Yes/no or numbered choice prompt → `core.prompts.yes_no` / `choice` /
-  `ask`, not hand-rolled `input()` loops.
+- Yes/no or free-text prompt → `core.prompts.yes_no` / `ask`, not hand-rolled `input()` loops.
 - ANSI color in output → `core.colors`, not raw escape codes.
 - Copying to clipboard → `core.clipboard.copy_to_clipboard`, which already
   has cross-platform fallbacks.

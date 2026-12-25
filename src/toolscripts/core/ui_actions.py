@@ -33,7 +33,7 @@ import contextlib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
-from toolscripts.core.ui_curses import _wrap_text, ensure_curses_available
+from toolscripts.core.ui_curses import _wrap_text, ensure_curses_available, stdin_is_terminal
 
 _MAX_DESC_LINES = 5
 _MAX_EXAMPLES = 3
@@ -121,7 +121,7 @@ def action_browser(
     return_prompt: str = "Press Enter to return to the browser...",
 ) -> None:
     """Run the browser until the user quits. ``status`` adds text to the footer."""
-    if not actions:
+    if not actions or not stdin_is_terminal(title):
         return
     ensure_curses_available()
     import curses

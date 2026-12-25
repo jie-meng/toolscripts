@@ -2,12 +2,14 @@
 
 Both the ``mermaid`` and ``mmdcmd`` commands shell out to ``mmdc``. This module
 is the single source of truth for the selectable themes, backgrounds, and
-output formats, plus the flag layout, so the two commands can't drift apart.
+output formats, plus the option picker and flag layout, so the two commands can't drift apart.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+
+from toolscripts.core.ui_curses import select_one
 
 # value -> (mmdc token, human label)
 THEMES: dict[str, tuple[str, str]] = {
@@ -58,30 +60,14 @@ def build_mmdc_command(
     return cmd
 
 
-def theme_labels() -> list[str]:
-    return [f"{v} — {label}" for v, (_, label) in THEMES.items()]
-
-
-def background_labels() -> list[str]:
-    return [f"{v} — {label}" for v, (_, label) in BACKGROUNDS.items()]
-
-
-def format_labels() -> list[str]:
-    return [f"{v} — {label}" for v, (_, label) in FORMATS.items()]
-
-
-def scale_labels() -> list[str]:
-    return [f"{v} — {label}" for v, (_, label) in SCALES.items()]
-
-
-def numbered(table: dict[str, tuple[str, str]]) -> dict[str, tuple[str, str]]:
-    """Return a copy keyed by "1".."N" for the legacy numbered-choice UI."""
-    return {str(i): v for i, v in enumerate(table.values(), 1)}
-
-
-def first_key(table: dict[str, tuple[str, str]]) -> str:
-    """Return the first key of a table (used as the default selection)."""
-    return next(iter(table))
+def pick_option(
+    title: str, table: dict[str, tuple[str, str]], *, default: str | None = None
+) -> str | None:
+    """Pick a value from an option table; None on cancel. ``default`` is a table key."""
+    keys = list(table)
+    labels = [f"{key} — {label}" for key, (_, label) in table.items()]
+    idx = select_one(title, labels, default_index=keys.index(default) if default else 0)
+    return None if idx is None else table[keys[idx]][0]
 
 
 def label_for(table: dict[str, tuple[str, str]], value: str) -> str:

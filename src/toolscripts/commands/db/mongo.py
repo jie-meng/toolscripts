@@ -20,8 +20,9 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
-from toolscripts.core.prompts import ask, choice
+from toolscripts.core.prompts import ask
 from toolscripts.core.shell import require, run
+from toolscripts.core.ui_curses import select_one
 
 log = get_logger(__name__)
 
@@ -120,7 +121,7 @@ def _select_archive() -> Path | None:
     if not archives:
         log.warning("no archives in %s", DUMP_DIR)
         return None
-    idx = choice("Select archive:", [p.name for p in archives])
+    idx = select_one("Select archive:", [p.name for p in archives])
     return None if idx is None else archives[idx]
 
 
@@ -185,9 +186,9 @@ def main() -> None:
         _restore(config, full=True)
         return
 
-    action = choice(
+    action = select_one(
         "Select action:",
-        ["dump database", "restore single collection", "restore whole database", "quit"],
+        ["dump database", "restore single collection", "restore whole database"],
     )
     if action == 0:
         _dump(config)

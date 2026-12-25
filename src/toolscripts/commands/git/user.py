@@ -5,18 +5,17 @@ from __future__ import annotations
 import argparse
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
-from toolscripts.core.prompts import ask, choice
+from toolscripts.core.prompts import ask
 from toolscripts.core.shell import run
+from toolscripts.core.ui_actions import BrowserAction, action_browser
 from toolscripts.git_utils import config_get, require_git_repo
 
 log = get_logger(__name__)
 
 
 def _show() -> None:
-    print()
     print(f"Git Username: {config_get('user.name') or '(not set)'}")
     print(f"Git Email:    {config_get('user.email') or '(not set)'}")
-    print()
 
 
 def _set() -> None:
@@ -44,16 +43,23 @@ def main() -> None:
 
     require_git_repo()
 
-    options = ["Display Git Username and Email", "Set Git Username and Email", "Exit"]
-    while True:
-        print()
-        sel = choice("Please select an option:", options)
-        if sel == 0:
-            _show()
-        elif sel == 1:
-            _set()
-        else:
-            return
+    action_browser(
+        "git-user - local git identity",
+        [
+            BrowserAction(
+                name="Display Git Username and Email",
+                handler=_show,
+                command="git config user.name; git config user.email",
+                description="Show the identity git uses in this repository.",
+            ),
+            BrowserAction(
+                name="Set Git Username and Email",
+                handler=_set,
+                command="git config user.name <name>; git config user.email <email>",
+                description="Set the identity for this repository only.",
+            ),
+        ],
+    )
 
 
 if __name__ == "__main__":

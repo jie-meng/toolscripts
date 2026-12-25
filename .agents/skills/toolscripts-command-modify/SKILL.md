@@ -119,7 +119,7 @@ because the *modify* path is where they get re-introduced most often):
   current exception is `commands/ai/npm_tools.py`.
 - Calling `adb` / `git` → `toolscripts.adb` / `toolscripts.git_utils`,
   not raw `subprocess`.
-- Yes/no or numbered prompts → `core.prompts.yes_no` / `choice` / `ask`.
+- Yes/no or free-text prompts → `core.prompts.yes_no` / `ask`.
 - ANSI color → `core.colors`.
 - Clipboard → `core.clipboard.copy_to_clipboard`.
 - OS branching → `core.platform.is_macos` / `is_linux` / `is_windows` /

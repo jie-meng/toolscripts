@@ -16,37 +16,20 @@ from toolscripts.core.mermaid_options import (
     SCALES,
     THEMES,
     build_mmdc_command,
-    numbered,
+    pick_option,
 )
 from toolscripts.core.prompts import ask
 from toolscripts.core.shell import CommandNotFoundError, require, run
 
 log = get_logger(__name__)
 
-_FORMATS = numbered(FORMATS)
-_THEMES = numbered(THEMES)
-_BACKGROUNDS = numbered(BACKGROUNDS)
-_SCALES = numbered(SCALES)
 
-
-def _print_options(options: dict[str, tuple[str, str]], title: str) -> None:
-    print(f"\n{title}:")
-    for key, (value, desc) in options.items():
-        print(f"  {key}. {desc} ({value})")
-
-
-def _choose(options: dict[str, tuple[str, str]], default_key: str, prompt: str) -> str:
-    while True:
-        try:
-            raw = input(prompt).strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
-            sys.exit(130)
-        if not raw:
-            return options[default_key][0]
-        if raw in options:
-            return options[raw][0]
-        log.warning("invalid choice. Use one of: %s", ", ".join(options.keys()))
+def _pick(title: str, table: dict[str, tuple[str, str]], *, default: str | None = None) -> str:
+    value = pick_option(title, table, default=default)
+    if value is None:
+        log.warning("cancelled")
+        sys.exit(130)
+    return value
 
 
 def _run_mmdc(
@@ -75,15 +58,11 @@ def _interactive(input_file: str) -> bool:
     output_name = ask("\nOutput filename", default=path.stem, on_cancel=None)
     if output_name is None:
         sys.exit(130)
-    _print_options(_FORMATS, "Select output format")
-    fmt = _choose(_FORMATS, "1", "Choose format (default: 1-PNG): ")
+    fmt = _pick("Select output format:", FORMATS)
     output = f"{output_name}.{fmt}"
-    _print_options(_THEMES, "Select theme")
-    theme = _choose(_THEMES, "1", "Choose theme (default: 1-default): ")
-    _print_options(_BACKGROUNDS, "Select background")
-    background = _choose(_BACKGROUNDS, "1", "Choose background (default: 1-white): ")
-    _print_options(_SCALES, "Select scale (sharpness)")
-    scale = _choose(_SCALES, "2", "Choose scale (default: 2-sharp): ")
+    theme = _pick("Select theme:", THEMES)
+    background = _pick("Select background:", BACKGROUNDS)
+    scale = _pick("Select scale (sharpness):", SCALES, default="2")
     return _run_mmdc(input_file, output, theme, background, scale)
 
 

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.shell import CommandNotFoundError, require, run
+from toolscripts.core.ui_curses import select_one
 
 log = get_logger(__name__)
 
@@ -22,23 +23,6 @@ def _list_versions() -> list[str]:
         key=lambda v: tuple(int(x) if x.isdigit() else x for x in v.split(".")),
         reverse=True,
     )
-
-
-def _select(versions: list[str]) -> str | None:
-    print("Select a Python version to create the virtual environment:")
-    for i, v in enumerate(versions, 1):
-        print(f"  {i}. {v}")
-    try:
-        raw = input(f"Enter choice (1-{len(versions)}): ").strip()
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return None
-    if not raw.isdigit():
-        return None
-    idx = int(raw) - 1
-    if not 0 <= idx < len(versions):
-        return None
-    return versions[idx]
 
 
 def main() -> None:
@@ -58,10 +42,11 @@ def main() -> None:
         log.error("no pyenv versions found in %s", _PYENV_DIR)
         sys.exit(1)
 
-    selected = _select(versions)
-    if selected is None:
+    idx = select_one("Select a Python version to create the virtual environment:", versions)
+    if idx is None:
         log.warning("cancelled")
         return
+    selected = versions[idx]
 
     Path(".python-version").write_text(selected + "\n", encoding="utf-8")
     log.info("wrote .python-version = %s", selected)

@@ -9,8 +9,9 @@ from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
 from toolscripts.core.optional import optional_deps
-from toolscripts.core.prompts import ask, choice
+from toolscripts.core.prompts import ask
 from toolscripts.core.shell import CommandNotFoundError, require, run
+from toolscripts.core.ui_curses import select_one
 
 log = get_logger(__name__)
 
@@ -126,7 +127,7 @@ def main() -> None:
     base_name = src_pdf.stem
     image_path = src_path / base_name
 
-    sel = choice(
+    sel = select_one(
         "Please select an action:",
         ["splitPdf2Jpg", "testImageSize", "resizeAllImages", "mergeJpg2Pdf"],
     )

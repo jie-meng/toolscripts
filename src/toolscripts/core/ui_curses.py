@@ -103,6 +103,16 @@ def ensure_curses_available() -> None:
         sys.exit(1)
 
 
+def stdin_is_terminal(title: str) -> bool:
+    """Whether a picker can read keys; logs an error naming ``title`` if not."""
+    if sys.stdin.isatty():
+        return True
+    from toolscripts.core.log import get_logger
+
+    get_logger(__name__).error("cannot show picker %r: stdin is not a terminal", title)
+    return False
+
+
 _ensure_curses_available = ensure_curses_available  # legacy private alias
 
 
@@ -145,8 +155,12 @@ def select_one(
     """Show a single-select picker; return the chosen index, or ``None`` on cancel.
 
     Keys: ``j``/``k`` or arrows to move, ``Enter`` to confirm, ``q`` or Esc
-    to cancel. ``default_index`` highlights one item on entry.
+    to cancel. ``default_index`` highlights one item on entry. Without a
+    terminal on stdin (pipe, cron) it logs an error and returns ``None``:
+    curses would otherwise spin forever on EOF.
     """
+    if not stdin_is_terminal(title):
+        return None
     ensure_curses_available()
     import curses
 

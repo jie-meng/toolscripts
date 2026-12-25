@@ -20,8 +20,8 @@ import sys
 from pathlib import Path
 
 from toolscripts.core.log import get_logger
-from toolscripts.core.prompts import choice
 from toolscripts.core.shell import CommandNotFoundError, capture, require, run
+from toolscripts.core.ui_curses import select_one
 
 log = get_logger(__name__)
 
@@ -116,19 +116,22 @@ QUALITY_CHOICES: tuple[str, ...] = tuple(QUALITY_PRESETS)
 
 
 def prompt_quality(*, default: str = "1") -> str:
-    """Ask for a quality key (``"1"``-``"3"``); Ctrl-C aborts, empty/EOF picks ``default``."""
+    """Pick a quality key (``"1"``-``"3"``); cancelling exits 130.
+
+    Without a terminal on stdin, returns ``default`` so scripted runs keep working.
+    """
+    if not sys.stdin.isatty():
+        return default
     keys = list(QUALITY_PRESETS)
     labels = [
         f"{label} [Default]" if key == default else label
         for key, (_, _, label) in QUALITY_PRESETS.items()
     ]
-    idx = choice(
-        "Select compression quality:",
-        labels,
-        default=keys.index(default),
-        raise_on_interrupt=True,
-    )
-    return keys[idx if idx is not None else keys.index(default)]
+    idx = select_one("Select compression quality:", labels, default_index=keys.index(default))
+    if idx is None:
+        log.warning("cancelled")
+        sys.exit(130)
+    return keys[idx]
 
 
 def encode_h264(

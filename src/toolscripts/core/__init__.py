@@ -6,7 +6,7 @@ Modules:
     platform   - OS detection and require_platform()
     shell      - subprocess wrappers
     clipboard  - cross-platform clipboard
-    prompts    - interactive CLI prompts (yes/no, choice, ask)
+    prompts    - interactive CLI prompts (yes/no, ask, ask_int)
     ui_curses  - curses pickers: ``select_one`` (single), ``select_many``
                  (multi), and ``browse_commands`` (two-pane drill-down)
 """
