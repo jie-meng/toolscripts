@@ -294,7 +294,7 @@ Logs go to **stderr**. Real human output goes to **stdout**.
 
 ## 10. Style
 
-- Python 3.10+, `from __future__ import annotations` at the top of new files.
+- Python 3.11.5+, `from __future__ import annotations` at the top of new files.
 - Type hints encouraged where they help.
 - `ruff check src/ && ruff format src/` must pass. A mass reformat is its
   own commit, never mixed into a feature commit.

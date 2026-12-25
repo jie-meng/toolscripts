@@ -115,10 +115,8 @@ def _opencode_configured() -> bool:
 
 
 def _project_name() -> str:
-    try:
-        import tomllib
-    except ModuleNotFoundError:  # Python 3.10: no stdlib TOML parser
-        return PROJECT_ROOT.name
+    import tomllib
+
     try:
         if _is_project():
             data = tomllib.loads((PROJECT_ROOT / "pyproject.toml").read_text(encoding="utf-8"))

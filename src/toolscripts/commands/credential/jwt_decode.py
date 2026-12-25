@@ -6,7 +6,7 @@ import argparse
 import base64
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from toolscripts.core import colors
@@ -39,7 +39,7 @@ def _decode_json(segment: str, label: str) -> dict[str, Any]:
 
 def _format_timestamp(value: object) -> str:
     try:
-        dt = datetime.fromtimestamp(int(value), tz=timezone.utc)  # type: ignore[arg-type]
+        dt = datetime.fromtimestamp(int(value), tz=UTC)  # type: ignore[arg-type]
         return dt.strftime("%Y-%m-%d %H:%M:%S UTC")
     except (ValueError, TypeError, OSError):
         return ""
@@ -62,8 +62,8 @@ def _print_claim_annotations(data: dict[str, Any]) -> None:
 
     if "exp" in data:
         try:
-            exp_dt = datetime.fromtimestamp(int(data["exp"]), tz=timezone.utc)
-            now = datetime.now(tz=timezone.utc)
+            exp_dt = datetime.fromtimestamp(int(data["exp"]), tz=UTC)
+            now = datetime.now(tz=UTC)
             if exp_dt < now:
                 msg = f"  Token EXPIRED ({_format_timestamp(data['exp'])})"
                 annotations.append(_c(msg, colors.RED, bold=True))

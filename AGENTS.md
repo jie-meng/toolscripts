@@ -1,7 +1,7 @@
 # AGENTS.md
 
 `toolscripts` is a monorepo of small, single-purpose CLI utilities ("make
-work simple"): one Python 3.10+ package, each user-facing command a
+work simple"): one Python 3.11.5+ package, each user-facing command a
 `[project.scripts]` entry point. Targets macOS, Linux and Windows.
 
 Detailed reference (module skeleton, full helper table, README sync,
