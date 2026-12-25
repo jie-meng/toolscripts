@@ -1,0 +1,54 @@
+src/toolscripts/core/ui_actions.py
+  s_786126ecb96691::t_1c9cefbc8076f9 36,124
+src/toolscripts/core/ui_curses.py
+  s_786126ecb96691::t_1c9cefbc8076f9 106-115,158-160,162
+  s_786126ecb96691::t_6648afd795eb23 163
+.agents/skills/_shared/CONVENTIONS.md
+  s_786126ecb96691::t_1e420e07d5047b 133-134,175,181,186
+.agents/skills/toolscripts-command-add/SKILL.md
+  s_786126ecb96691::t_2003634e3bbf22 117
+.agents/skills/toolscripts-command-modify/SKILL.md
+  s_786126ecb96691::t_691b905b810ab8 122
+src/toolscripts/commands/db/mongo.py
+  s_786126ecb96691::t_450460b0c19e58 23,25,124,189,191
+src/toolscripts/commands/git/user.py
+  s_786126ecb96691::t_bb2518f92decfe 8,10,46-62
+src/toolscripts/commands/media/img_resize.py
+  s_786126ecb96691::t_2c902697d529e7 11,13,103
+src/toolscripts/commands/media/kindle_pdf_cropper.py
+  s_786126ecb96691::t_b327230befb291 12,14,130
+src/toolscripts/commands/system/venv_create.py
+  s_786126ecb96691::t_ede6a232d95d98 11,45-46,49
+src/toolscripts/commands/text/mermaid.py
+  s_786126ecb96691::t_fbe01ed89b1853 19,27-32,61,63-65
+src/toolscripts/commands/text/mmdcmd.py
+  s_786126ecb96691::t_05562c18effc6f 26,80,83,88,93
+src/toolscripts/core/__init__.py
+  s_786126ecb96691::t_f26cde95761e72 9
+src/toolscripts/core/ffmpeg.py
+  s_786126ecb96691::t_b59c8e03f10ef7 24,119-124,130-134
+src/toolscripts/core/mermaid_options.py
+  s_786126ecb96691::t_1b16b88c166aed 5,12-13,63-70
+src/toolscripts/core/prompts.py
+  s_786126ecb96691::t_b373a6d8350285 4-5
+src/toolscripts/core/video.py
+  s_786126ecb96691::t_c178a3d6e284d2 5,12,15,64-70,73
+tests/test_core_video.py
+  s_786126ecb96691::t_2562eb170887b0 5,8-12,14,16,19-23,27-32,35-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "31bff7b7849457464fcad4fdc23a102621a0a368",
+  "prompts": {},
+  "sessions": {
+    "s_786126ecb96691": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1d61ab15-1f60-4dd6-95d0-af55026025da",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
