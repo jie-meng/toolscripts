@@ -7,6 +7,7 @@ import contextlib
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 from toolscripts.core.log import add_logging_flags, configure_from_args, get_logger
@@ -274,6 +275,39 @@ def _curses_loop(stdscr) -> None:  # type: ignore[no-untyped-def]
                 selected.clear()
 
 
+def _upgrade_all(*, yes: bool) -> None:
+    """Upgrade every global package that has a newer version available."""
+    installed = _list_installed()
+    if not installed:
+        log.warning("no globally installed packages found.")
+        return
+    pkg_names = sorted(installed)
+    fetcher = _VersionFetcher(pkg_names)
+    while not fetcher.all_done():
+        time.sleep(0.05)
+    ops: list[tuple[str, str]] = []
+    for name in pkg_names:
+        latest = fetcher.get(name)
+        if latest is _PENDING or not latest:
+            continue
+        if latest == installed.get(name):
+            continue
+        ops.append(("update", name))
+        print(f"  {name}: {installed.get(name)} -> {latest}")
+    if not ops:
+        log.info("all global packages are up to date.")
+        return
+    if not yes:
+        if not yes_no(f"upgrade {len(ops)} global package(s)?", default=True):
+            log.info("aborted.")
+            return
+    for _action, pkg in ops:
+        log.info("updating %s ...", pkg)
+        subprocess.run(["npm", "install", "-g", f"{pkg}@latest"], check=False)
+    print()
+    log.info("done.")
+
+
 def _text_status() -> None:
     log.info("Globally installed npm packages:")
     installed = _list_installed()
@@ -290,6 +324,17 @@ def main() -> None:
         description="Manage globally installed npm packages via curses TUI.",
     )
     parser.add_argument("--text", action="store_true", help="print plain text status without TUI")
+    parser.add_argument(
+        "--upgrade-all",
+        action="store_true",
+        help="upgrade all globally installed packages that have a newer version",
+    )
+    parser.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="skip the confirmation prompt (use with --upgrade-all)",
+    )
     add_logging_flags(parser)
     args = parser.parse_args()
     configure_from_args(args)
@@ -300,6 +345,10 @@ def main() -> None:
     except CommandNotFoundError as exc:
         log.error("%s", exc)
         sys.exit(1)
+
+    if args.upgrade_all:
+        _upgrade_all(yes=args.yes)
+        return
 
     if args.text:
         _text_status()
