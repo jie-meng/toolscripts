@@ -1,0 +1,22 @@
+src/toolscripts/commands/ai/npm_tools.py
+  s_3f10eb5646654b::t_cbcf18cc980e2b 10
+  s_3f10eb5646654b::t_f924a0b0cd39dc 278-310
+  s_3f10eb5646654b::t_01cec33e3f5025 327-337,349-351
+  s_3f10eb5646654b::t_1ddfc081209abb 352
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "acb5ff9f5510c8ddcb136fcacb7a6b304a6d7d3e",
+  "prompts": {},
+  "sessions": {
+    "s_3f10eb5646654b": {
+      "agent_id": {
+        "tool": "pi",
+        "id": "01a2c06d-47db-7157-abc6-0b8e4223b0f9",
+        "model": "beam-contributor"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
