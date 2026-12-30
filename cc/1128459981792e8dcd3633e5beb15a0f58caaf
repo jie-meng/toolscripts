@@ -1,0 +1,25 @@
+src/toolscripts/commands/system/nvim_update_all.py
+  s_e5fcdd1c422d09::t_4ea24d42b80c15 1-92
+README.zh-CN.md
+  s_e5fcdd1c422d09::t_4ea24d42b80c15 138
+pyproject.toml
+  s_e5fcdd1c422d09::t_4ea24d42b80c15 208
+README.md
+  s_e5fcdd1c422d09::t_4ea24d42b80c15 146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc1128459981792e8dcd3633e5beb15a0f58caaf",
+  "prompts": {},
+  "sessions": {
+    "s_e5fcdd1c422d09": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c1dfb32-e5df-4392-8fe4-de7998b91e89",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Jie Meng <jmengxy@gmail.com>"
+    }
+  }
+}
